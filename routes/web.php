@@ -25,7 +25,7 @@ Route::post('/guardar-tickets', [TicketController::class, 'store'])->name('ticke
 
 Route::get('/panel', [TicketController::class, 'index'])->name('tickets.index');
 
-Route::post('/ticket/{id}/estado', [TicketController::class, 'actualizarEstado'])->name('tickets.estado');
+Route::post('/tickets/{id}/actualizar-estado', [TicketController::class, 'actualizarEstado'])->name('tickets.actualizar-estado');
 
 Route::get('/ticket/{id}', [TicketController::class, 'show'])->name('tickets.show');
 

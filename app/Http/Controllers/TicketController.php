@@ -52,28 +52,24 @@ class TicketController extends Controller
         }
     }
 
-        // FUNCIÓN 2: Listar tickets con filtros dinámicos
-    public function index(Request $request)
+        public function index(Request $request)
     {
         if (!session('usuario_id')) {
             return redirect('/login');
         }
 
         $query = DB::table('tickets')
-            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-            ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.distrito');
+    ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
+    ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito');
 
-        // Filtro por palabra clave en el asunto
         if ($request->filled('buscar')) {
             $query->where('tickets.asunto', 'ILIKE', '%' . $request->buscar . '%');
         }
 
-        // Filtro por estado
         if ($request->filled('estado')) {
             $query->where('tickets.estado', $request->estado);
         }
 
-        // Filtro por distrito
         if ($request->filled('distrito')) {
             $query->where('usuarios.distrito', $request->distrito);
         }
@@ -82,6 +78,7 @@ class TicketController extends Controller
 
         return view('panel_tickets', compact('tickets'));
     }
+
 
 
         public function actualizarEstado(Request $request, int $id)
@@ -114,36 +111,32 @@ class TicketController extends Controller
             return "Error al actualizar estado: " . $e->getMessage();
         }
     }
-    public function show(int $id)
+        public function show(int $id)
     {
-        try {
-            $ticket = DB::table('tickets')
-                ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-                ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito', 'usuarios.correo_institucional')
-                ->where('tickets.id', $id)
-                ->first();
-
-            if (!$ticket) {
-                return redirect('/panel');
-            }
-
-                        // 2. Historial de cambios de estado
-            $historial = DB::table('tickets_historial')
-                ->join('usuarios', 'tickets_historial.usuario_id', '=', 'usuarios.id')
-                ->select('tickets_historial.*', 'usuarios.nombre as modificado_por')
-                ->where('tickets_historial.ticket_id', $id)
-                ->orderBy('tickets_historial.id', 'desc')
-                ->get();
-
-            $adjuntos = DB::table('tickets_adjuntos')
-                ->where('ticket_id', $id)
-                ->get();
-
-            return view('detalle_ticket', compact('ticket', 'historial', 'adjuntos'));
-        } catch (\Exception $e) {
-            return "Error al cargar los detalles: " . $e->getMessage();
+        if (!session('usuario_id')) {
+            return redirect('/login');
         }
+
+        $ticket = DB::table('tickets')
+            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
+            ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito')
+            ->where('tickets.id', $id)
+            ->first();
+
+        $historial = DB::table('tickets_historial')
+            ->join('usuarios', 'tickets_historial.usuario_id', '=', 'usuarios.id')
+            ->select('tickets_historial.*', 'usuarios.nombre as modificado_por')
+            ->where('tickets_historial.ticket_id', $id)
+            ->orderBy('tickets_historial.id', 'desc')
+            ->get();
+
+        $adjuntos = DB::table('tickets_adjuntos')
+            ->where('ticket_id', $id)
+            ->get();
+
+        return view('detalle_ticket', compact('ticket', 'historial', 'adjuntos'));
     }
+
     public function listarUsuarios()
     {
         if (!session('usuario_id')) {

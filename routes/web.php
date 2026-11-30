@@ -11,6 +11,12 @@ Route::get('/registro', [AuthController::class, 'showRegister'])->name('register
 Route::post('/registro', [AuthController::class, 'register'])->name('register.post');
 Route::get('/usuarios', [AuthController::class, 'listarUsuarios'])->name('usuarios.index');
 Route::post('/usuarios/{id}/estado', [AuthController::class, 'cambiarEstadoUsuario'])->name('usuarios.estado');
+// recuperación de contraseña
+Route::get('/olvide-password', [AuthController::class, 'showOlvidePassword'])->name('password.request');
+Route::post('/olvide-password', [AuthController::class, 'enviarEnlacePassword'])->name('password.email');
+Route::get('/restablecer-password/{token}', [AuthController::class, 'showRestablecerPassword'])->name('password.reset');
+Route::post('/restablecer-password', [AuthController::class, 'actualizarPassword'])->name('password.update');
+
 
 
 Route::get('/', function () {
@@ -25,7 +31,8 @@ Route::post('/guardar-tickets', [TicketController::class, 'store'])->name('ticke
 
 Route::get('/panel', [TicketController::class, 'index'])->name('tickets.index');
 
-Route::post('/tickets/{id}/actualizar-estado', [TicketController::class, 'actualizarEstado'])->name('tickets.actualizar-estado');
+Route::post('/tickets/{id}/actualizar-estado', [TicketController::class, 'actualizarEstado'])->name('tickets.estado');
+
 
 Route::get('/ticket/{id}', [TicketController::class, 'show'])->name('tickets.show');
 

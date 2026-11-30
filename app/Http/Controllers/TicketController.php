@@ -52,15 +52,24 @@ class TicketController extends Controller
         }
     }
 
-        public function index(Request $request)
+    public function index(Request $request)
     {
         if (!session('usuario_id')) {
             return redirect('/login');
         }
 
         $query = DB::table('tickets')
-    ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-    ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito');
+            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
+            ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito');
+
+        $rolActual = strtolower(trim(session('usuario_rol')));
+
+        if ($rolActual === 'solicitante') {
+            $query->where('tickets.usuario_id', session('usuario_id'));
+    }
+        if (!in_array($rolActual, ['administrador', 'solicitante', 'tecnico'])) {
+            $query->where('tickets.usuario_id', session('usuario_id'));
+        }
 
         if ($request->filled('buscar')) {
             $query->where('tickets.asunto', 'ILIKE', '%' . $request->buscar . '%');
@@ -172,11 +181,15 @@ class TicketController extends Controller
 
         return redirect('/usuarios');
     }
-        // FUNCIÓN 5: Dashboard estadístico para el Administrador
     public function dashboard()
     {
         if (!session('usuario_id')) {
             return redirect('/login');
+        }
+
+        $rolActual = strtolower(trim(session('usuario_rol')));
+        if (!in_array($rolActual, ['administrador', 'solicitante', 'tecnico'])) {
+            return redirect('/panel')->with('error', '⛔ No tienes permisos para ver las estadísticas globales.');
         }
 
         try {

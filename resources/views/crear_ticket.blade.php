@@ -151,16 +151,24 @@
 <body>
 
 <nav class="navbar">
-    <div class="navbar-brand">
-        <img src="{{ asset('img/logoSSS.jpeg') }}" alt="San Salvador Sur">
-        <span style="font-weight: 700; font-size: 15px; letter-spacing: 0.3px;">Soporte Técnico TI</span>
-    </div>
     <div class="navbar-links">
-        <a href="/" class="activo">Nuevo Ticket</a>
-        <a href="/panel">Panel de Tickets</a>
+    <a href="/">Nuevo Ticket</a>
+    <a href="/panel">Panel de Tickets</a>
+
+    <!-- Estadísticas (Dashboard): Solo visible para Administrador y Técnico -->
+    @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'admin', 'tecnico']))
         <a href="/dashboard">Estadísticas</a>
-        <a href="{{ route('logout') }}" class="btn-logout">Cerrar Sesión</a>
-    </div>
+    @endif
+
+    <!-- Gestionar Usuarios: Solo visible para el Administrador -->
+    @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'admin']))
+        <a href="/usuarios">Gestionar Usuarios</a>
+    @endif
+
+    <span class="user-pill">👤 {{ session('usuario_nombre') }}</span>
+    <a href="{{ route('logout') }}" class="btn-logout">Cerrar Sesión</a>
+</div>
+
 </nav>
 
 <div class="main-wrapper">

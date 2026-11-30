@@ -41,7 +41,6 @@
     <form action="{{ route('login.post') }}" method="POST">
         @csrf
 
-        <!-- Campo de Correo Institucional -->
         <label>Correo Institucional:</label>
         <input type="email" name="correo" placeholder="usuario@sansalvadorsur.gob.sv" required>
 
@@ -63,8 +62,11 @@
 
         <button type="submit">Ingresar al Sistema</button>
     </form>
+    <div style="text-align: right; margin-top: 10px;">
+    <a href="/olvide-password" style="color: #001BA0; font-size: 13px; text-decoration: none; font-weight: 600;">¿Olvidaste tu contraseña?</a>
+</div>
 
-    <a href="/registro" class="btn-registro">📝 ¿No tienes cuenta? Regístrate aquí</a>
+    <a href="/registro" class="btn-registro"> ¿No tienes cuenta? Regístrate aquí</a>
 </div>
 
 <script>

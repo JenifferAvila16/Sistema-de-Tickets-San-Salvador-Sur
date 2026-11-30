@@ -197,8 +197,8 @@
     <div class="navbar-brand">
         <img src="{{ asset('img/logoSSS.jpeg') }}" alt="San Salvador Sur">
         <div>
-            <div style="font-weight: 700; font-size: 15px;">Alcaldía Municipal de San Salvador Sur</div>
-            <div style="font-size: 11px; color: #0c1381;">Soporte Técnico (TI)</div>
+            <div style="font-weight: 700; font-size: 25px;">Alcaldía Municipal de San Salvador Sur</div>
+            <div style="font-size: 20px; color: #fefeff;">Soporte Técnico (TI)</div>
         </div>
     </div>
 
@@ -250,7 +250,7 @@
             <a href="/panel" class="btn-limpiar">Limpiar</a>
         </form>
 
-        <div class="table-responsive">
+               <div class="table-responsive">
             <table>
                 <thead>
                     <tr>
@@ -260,38 +260,45 @@
                         <th>Distrito</th>
                         <th>Prioridad</th>
                         <th>Estado Actual</th>
-                        <th>Actualizar Estado</th>
+                        @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
+                            <th>Actualizar Estado</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
                     @foreach($tickets as $ticket)
                     <tr>
+                        <td><strong style="color: #000060;">#{{ $ticket->id }}</strong></td>
                         <td>
-    <strong style="color: #0f172a;">{{ $ticket->asunto }}</strong><br>
-    <small style="color: #64748b;">{{ $ticket->categoria }}</small> |
-    <a href="{{ route('tickets.show', $ticket->id) }}" style="color: #001BA0; font-weight: 700; text-decoration: none; font-size: 13px;">
-        Ver detalles e historial
-    </a>
-</td>
-                        <td><a href="/tickets/{{ $ticket->id }}" style="text-decoration: none; color: #001BA0;">{{ $ticket->asunto }}</a></td>
-                        <td>{{ $ticket->reportado_por }} {{ $ticket->apellido }}</td>
+                            <strong style="color: #0f172a;">{{ $ticket->asunto }}</strong><br>
+                            <small style="color: #64748b;">{{ $ticket->categoria }}</small> |
+                            <a href="{{ route('tickets.show', $ticket->id) }}" style="color: #001BA0; font-weight: 700; text-decoration: none; font-size: 13px;">
+                                🔍 Ver detalles e historial
+                            </a>
+                        </td>
+                        <td>{{ $ticket->reportado_por }} {{ $ticket->apellido ?? '' }}</td>
                         <td>{{ $ticket->distrito }}</td>
-                        <td><span class="badge prioridad-{{ strtolower($ticket->prioridad) }}">{{ ucfirst($ticket->prioridad) }}</span></td>
-                        <td><span class="badge estado-{{ strtolower($ticket->estado) }}">{{ ucfirst($ticket->estado) }}</span></td>
+                        <td><span class="badge prioridad-{{ strtolower($ticket->prioridad) }}">{{ $ticket->prioridad }}</span></td>
+                        <td><span class="badge estado-{{ strtolower($ticket->estado) }}">{{ $ticket->estado }}</span></td>
+
+                        @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
                         <td>
-                            <form action="/tickets/{{ $ticket->id }}/actualizar-estado" method="POST">
+                            <form action="{{ route('tickets.estado', $ticket->id) }}" method="POST" style="display: flex; flex-direction: column; gap: 6px;">
                                 @csrf
-                                <select name="nuevo_estado" required style="padding: 6px 10px; border-radius: 6px; font-size: 13px;">
-                                    <option value="">Cambiar Estado</option>
-                                    <option value="abierto">Abierto</option>
-                                    <option value="pendiente">Pendiente</option>
-                                    <option value="asignado">Asignado</option>
-                                    <option value="resuelto">Resuelto</option>
-                                    <option value="cerrado">Cerrado</option>
-                                </select>
-                                <button type="submit" style="margin-top: 6px; background-color: #001BA0; color: white; padding: 6px 12px; border: none; border-radius: 6px; font-size: 13px;">Actualizar</button>
+                                <div style="display: flex; gap: 5px;">
+                                    <select name="estado" style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px; flex: 1;">
+                                        <option value="abierto" {{ $ticket->estado == 'abierto' ? 'selected' : '' }}>Abierto</option>
+                                        <option value="pendiente" {{ $ticket->estado == 'pendiente' ? 'selected' : '' }}>Pendiente</option>
+                                        <option value="asignado" {{ $ticket->estado == 'asignado' ? 'selected' : '' }}>Asignado</option>
+                                        <option value="resuelto" {{ $ticket->estado == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
+                                        <option value="cerrado" {{ $ticket->estado == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
+                                    </select>
+                                    <button type="submit" style="background: #000060; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 13px;">Guardar</button>
+                                </div>
+                                <input type="text" name="comentario" placeholder="Comentario opcional..." style="padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12px; width: 100%;">
                             </form>
                         </td>
+                        @endif
                     </tr>
                     @endforeach
                 </tbody>
@@ -302,4 +309,3 @@
 
 </body>
 </html>
-

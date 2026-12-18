@@ -11,6 +11,19 @@ Route::get('/registro', [AuthController::class, 'showRegister'])->name('register
 Route::post('/registro', [AuthController::class, 'register'])->name('register.post');
 Route::get('/usuarios', [AuthController::class, 'listarUsuarios'])->name('usuarios.index');
 Route::post('/usuarios/{id}/estado', [AuthController::class, 'cambiarEstadoUsuario'])->name('usuarios.estado');
+// Rutas de Mi Perfil
+Route::get('/mi-perfil', [AuthController::class, 'showPerfil'])->name('perfil.show');
+Route::put('/mi-perfil', [AuthController::class, 'updatePerfil'])->name('perfil.update');
+
+
+// Rutas completas Administrador
+Route::get('/usuarios', [AuthController::class, 'listarUsuarios'])->name('usuarios.index');
+Route::post('/usuarios/crear', [AuthController::class, 'crearUsuarioAdmin'])->name('usuarios.store');
+Route::match(['post', 'put'], '/usuarios/{id}/editar', [AuthController::class, 'editarUsuarioAdmin'])->name('usuarios.update');
+Route::get('/panel/exportar', [TicketController::class, 'exportarExcel'])->name('tickets.exportar');
+
+
+
 // recuperación de contraseña
 Route::get('/olvide-password', [AuthController::class, 'showOlvidePassword'])->name('password.request');
 Route::post('/olvide-password', [AuthController::class, 'enviarEnlacePassword'])->name('password.email');

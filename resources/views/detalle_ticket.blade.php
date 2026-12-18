@@ -203,6 +203,8 @@
     </div>
 
     <div class="navbar-links">
+        <a href="/mi-perfil" class="user-pill" style="text-decoration: none;" title="Editar mis datos">👤 {{ session('usuario_nombre') }} (Mi Perfil)</a>
+
         <a href="/">Nuevo Ticket</a>
         <a href="/panel" class="activo">Panel de Tickets</a>
         <a href="/dashboard">Estadísticas</a>
@@ -222,10 +224,38 @@
         </div>
 
         <!-- Ficha Técnica -->
-        <div class="ficha-grid">
+            <div class="ficha-grid">
+                <div class="ficha-item">
+    <strong>Número de Ticket:</strong> TK-{{ str_pad($ticket->id, 5, '0', STR_PAD_LEFT) }}
+</div>
+<div class="ficha-item">
+    <strong>Técnico Asignado:</strong>
+    {{ $ticket->tecnico_nombre ? $ticket->tecnico_nombre . ' ' . $ticket->tecnico_apellido : 'Sin asignar' }}
+</div>
+<div class="ficha-item">
+    <strong>Fecha de Asignación:</strong>
+    {{ $ticket->fecha_asignacion ? date('d/m/Y h:i A', strtotime($ticket->fecha_asignacion)) : 'Pendiente' }}
+</div>
+<div class="ficha-item">
+    <strong>Fecha de Inicio de Atención:</strong>
+    {{ $ticket->fecha_inicio_atencion ? date('d/m/Y h:i A', strtotime($ticket->fecha_inicio_atencion)) : 'Pendiente' }}
+</div>
+<div class="ficha-item">
+    <strong>Fecha de Resolución:</strong>
+    {{ $ticket->fecha_resolucion ? date('d/m/Y h:i A', strtotime($ticket->fecha_resolucion)) : 'En curso' }}
+</div>
+
+            <div class="ficha-item" style="grid-column: span 2;">
+            <strong>Ubicación Específica:</strong> {{ $ticket->ubicacion }}
+            </div>
             <div class="ficha-item"><strong>Solicitante:</strong> {{ $ticket->reportado_por }} {{ $ticket->apellido ?? '' }}</div>
             <div class="ficha-item"><strong>Distrito:</strong> {{ $ticket->distrito }}</div>
             <div class="ficha-item"><strong>Categoría:</strong> {{ $ticket->categoria }}</div>
+            <div class="ficha-item"><strong>Subcategoría:</strong> {{ $ticket->subcategoria ?? 'N/A' }}</div>
+            <div class="ficha-item"><strong>Tipo de Equipo:</strong> {{ $ticket->tipo_equipo ?? 'N/A' }}</div>
+            <div class="ficha-item"><strong>Equipo Afectado:</strong> {{ $ticket->equipo_afectado ?? 'N/A' }}</div>
+            <div class="ficha-item"><strong>N° de Inventario:</strong> {{ $ticket->numero_inventario ?? 'No aplica' }}</div>
+            <div class="ficha-item"><strong>Teléfono / Extensión:</strong> {{ $ticket->telefono_contacto ?? 'N/A' }}</div>
             <div class="ficha-item">
                 <strong>Prioridad:</strong>
                 <span class="badge prioridad-{{ strtolower($ticket->prioridad) }}">{{ $ticket->prioridad }}</span>

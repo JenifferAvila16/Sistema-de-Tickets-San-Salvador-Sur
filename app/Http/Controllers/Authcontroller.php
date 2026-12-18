@@ -52,16 +52,18 @@ class AuthController extends Controller
     }
 
     //nuevo usuario  guardado en la base de datos
+       // Registro público de empleados
     public function register(Request $request)
     {
         $request->validate([
-            'nombre' => 'required|max:100',
-            'apellido' => 'required|max:100',
-            'cargo' => 'required|max:100',
-            'departamento_unidad' => 'required|max:100',
+            'nombre' => 'required',
+            'apellido' => 'required',
+            'cargo' => 'required',
+            'departamento_unidad' => 'required',
             'distrito' => 'required',
-            'telefono' => 'required|max:20',
-            'correo_institucional' => 'required|email|unique:usuarios,correo_institucional',
+            'correo' => 'required|email|unique:usuarios,correo_institucional',
+            'telefono' => 'required',
+            'nombre_solicitante' => 'required|unique:usuarios,nombre_solicitante',
             'password' => 'required|min:6'
         ]);
 
@@ -71,19 +73,56 @@ class AuthController extends Controller
             'cargo' => $request->cargo,
             'departamento_unidad' => $request->departamento_unidad,
             'distrito' => $request->distrito,
-            'correo_institucional' => $request->correo_institucional,
+            'correo_institucional' => $request->correo,
             'telefono' => $request->telefono,
-            'nombre_solicitante' => $request->nombre . ' ' . $request->apellido,
+            'nombre_solicitante' => $request->nombre_solicitante,
             'contrasena_hash' => Hash::make($request->password),
-
             'rol' => 'solicitante',
             'estado' => 'activo',
             'fecha_creacion' => now(),
             'fecha_de_actualizacion' => now()
         ]);
 
-        return redirect('/login')->with('exito', 'Cuenta creada con éxito. Ya puedes iniciar sesión.');
+        return redirect('/login')->with('exito', '✅ Cuenta creada exitosamente. Ya puedes iniciar sesión.');
     }
+
+    // Crear usuario desde el panel de Administrador
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'apellido' => 'required|string|max:255',
+            'cargo' => 'required|string|max:255',
+            'departamento_unidad' => 'required|string|max:255',
+            'distrito' => 'required|string|max:255',
+            'correo' => 'required|email|unique:usuarios,correo_institucional',
+            'telefono' => 'required|string|max:50',
+            'nombre_solicitante' => 'required|string|unique:usuarios,nombre_solicitante',
+            'rol' => 'required|in:solicitante,tecnico,administrador',
+            'password' => 'required|string|min:6'
+        ]);
+
+        DB::table('usuarios')->insert([
+            'nombre' => $request->nombre,
+            'apellido' => $request->apellido,
+            'cargo' => $request->cargo,
+            'departamento_unidad' => $request->departamento_unidad,
+            'distrito' => $request->distrito,
+            'correo_institucional' => $request->correo,
+            'telefono' => $request->telefono,
+            'nombre_solicitante' => $request->nombre_solicitante,
+            'contrasena_hash' => Hash::make($request->password),
+            'rol' => $request->rol,
+            'estado' => 'activo',
+            'fecha_creacion' => now(),
+            'fecha_de_actualizacion' => now()
+        ]);
+
+        return back()->with('exito', '✅ Usuario creado exitosamente.');
+    }
+
+
+
         public function index(Request $request)
     {
         if (!session('usuario_id')) {
@@ -91,52 +130,78 @@ class AuthController extends Controller
         }
 
         $query = DB::table('tickets')
-            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-            ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito');
+            ->join('usuarios as solicitante', 'tickets.usuario_id', '=', 'solicitante.id')
+            ->leftJoin('usuarios as tecnico', 'tickets.tecnico_id', '=', 'tecnico.id')
+            ->select(
+                'tickets.*',
+                'solicitante.nombre as reportado_por',
+                'solicitante.apellido',
+                'solicitante.distrito',
+                'tecnico.nombre as tecnico_nombre',
+                'tecnico.apellido as tecnico_apellido'
+            );
 
-        // Si es empleado solicitante, ve únicamente sus propios reportes
-        if (session('usuario_rol') === 'solicitante') {
+        $rolActual = strtolower(trim(session('usuario_rol')));
+
+        // 1. Si es solicitante, ve solo los tickets que él creó
+        if ($rolActual === 'solicitante') {
             $query->where('tickets.usuario_id', session('usuario_id'));
         }
+        // 2. Si es técnico, ve solo los tickets que le asignaron
+        elseif ($rolActual === 'tecnico') {
+            $query->where('tickets.tecnico_id', session('usuario_id'));
+        }
+        // 3. Si es administrador, ve todos los tickets sin restricción
 
         if ($request->filled('buscar')) {
             $query->where('tickets.asunto', 'ILIKE', '%' . $request->buscar . '%');
         }
-
         if ($request->filled('estado')) {
             $query->where('tickets.estado', $request->estado);
         }
-
         if ($request->filled('distrito')) {
-            $query->where('usuarios.distrito', $request->distrito);
+            $query->where('solicitante.distrito', $request->distrito);
         }
 
         $tickets = $query->orderBy('tickets.id', 'desc')->get();
 
-        return view('panel_tickets', compact('tickets'));
-    }
+        // Listado de técnicos activos para el selector del Administrador
+        $tecnicos = DB::table('usuarios')
+            ->where('rol', 'tecnico')
+            ->where('estado', 'activo')
+            ->get();
 
+        return view('panel_tickets', compact('tickets', 'tecnicos'));
+    }
 
     // Listado de  usuarios para el Administrador
-    public function listarUsuarios()
+    public function listarUsuarios(Request $request)
     {
-        if (!session('usuario_id')) return redirect('/login');
-
-        $usuarios = DB::table('usuarios')->orderBy('id', 'asc')->get();
-        return view('usuarios', compact('usuarios'));
+        $rolActual = strtolower(trim(session('usuario_rol')));
+        if (!in_array($rolActual, ['administrador', 'admin'])) {
+            return redirect('/panel');
     }
+        $query = DB::table('usuarios');
 
-    public function cambiarEstadoUsuario(int $id)
-    {
-        $usuario = DB::table('usuarios')->where('id', $id)->first();
-        $nuevoEstado = ($usuario->estado === 'activo') ? 'inactivo' : 'activo';
+        if ($request->filled('buscar')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('nombre', 'ILIKE', '%' . $request->buscar . '%')
+                ->orWhere('apellido', 'ILIKE', '%' . $request->buscar . '%')
+                ->orWhere('correo_institucional', 'ILIKE', '%' . $request->buscar . '%');
+            });
+        }
 
-        DB::table('usuarios')->where('id', $id)->update([
-            'estado' => $nuevoEstado,
-            'fecha_de_actualizacion' => now()
-        ]);
+        if ($request->filled('rol')) {
+            $query->where('rol', $request->rol);
+        }
 
-        return redirect('/usuarios');
+        if ($request->filled('distrito')) {
+            $query->where('distrito', $request->distrito);
+        }
+
+        $usuarios = $query->orderBy('id', 'asc')->get();
+
+        return view('usuarios', compact('usuarios'));
     }
     //  formulario para pedir recuperación por correo
     public function showOlvidePassword()
@@ -227,7 +292,120 @@ HTML;
 
         return redirect('/login')->with('exito', ' ¡Contraseña actualizada con éxito! Ya puedes iniciar sesión.');
     }
+    // Crear usuario directamente desde el panel de Administrador
+    public function crearUsuarioAdmin(Request $request)
+    {
+        $request->validate([
+            'nombre' => 'required',
+            'apellido' => 'required',
+            'cargo' => 'required',
+            'departamento_unidad' => 'required',
+            'distrito' => 'required',
+            'correo' => 'required|email|unique:usuarios,correo_institucional',
+            'telefono' => 'required',
+            'nombre_solicitante' => 'required|unique:usuarios,nombre_solicitante',
+            'rol' => 'required',
+            'password' => 'required|min:6'
+        ]);
 
+        DB::table('usuarios')->insert([
+            'nombre' => $request->nombre,
+            'apellido' => $request->apellido,
+            'cargo' => $request->cargo,
+            'departamento_unidad' => $request->departamento_unidad,
+            'distrito' => $request->distrito,
+            'correo_institucional' => $request->correo,
+            'telefono' => $request->telefono,
+            'nombre_solicitante' => $request->nombre_solicitante,
+            'contrasena_hash' => Hash::make($request->password),
+            'rol' => $request->rol,
+            'estado' => 'activo',
+            'fecha_creacion' => now(),
+            'fecha_de_actualizacion' => now()
+        ]);
+
+        return back()->with('exito', '✅ Usuario creado exitosamente.');
+    }
+        // Editar usuario desde el panel de Administrador
+    public function editarUsuarioAdmin(Request $request, int $id)
+    {
+        $datos = [
+            'nombre' => $request->nombre,
+            'apellido' => $request->apellido,
+            'correo_institucional' => $request->correo,
+            'distrito' => $request->distrito,
+            'rol' => $request->rol,
+            'fecha_de_actualizacion' => now()
+        ];
+
+        if ($request->filled('cargo')) {
+            $datos['cargo'] = $request->cargo;
+        }
+        if ($request->filled('departamento_unidad')) {
+            $datos['departamento_unidad'] = $request->departamento_unidad;
+        }
+        if ($request->filled('telefono')) {
+            $datos['telefono'] = $request->telefono;
+        }
+        if ($request->filled('nombre_solicitante')) {
+            $datos['nombre_solicitante'] = $request->nombre_solicitante;
+        }
+        if ($request->filled('nueva_password')) {
+            $datos['contrasena_hash'] = Hash::make($request->nueva_password);
+        }
+
+        DB::table('usuarios')->where('id', $id)->update($datos);
+
+        return back()->with('exito', '✅ Datos del usuario actualizados correctamente.');
+    }
+    // Mostrar formulario de Mi Perfil
+    public function showPerfil()
+    {
+        if (!session('usuario_id')) {
+            return redirect('/login');
+        }
+
+        $usuario = DB::table('usuarios')->where('id', session('usuario_id'))->first();
+        return view('mi_perfil', compact('usuario'));
+    }
+
+    // Actualizar datos personales y contraseña propia
+    public function updatePerfil(Request $request)
+    {
+        if (!session('usuario_id')) {
+            return redirect('/login');
+        }
+
+        $request->validate([
+            'nombre' => 'required',
+            'apellido' => 'required',
+            'cargo' => 'required',
+            'departamento_unidad' => 'required',
+            'telefono' => 'required',
+            'nueva_password' => 'nullable|min:6|confirmed'
+        ]);
+
+        $datos = [
+            'nombre' => $request->nombre,
+            'apellido' => $request->apellido,
+            'cargo' => $request->cargo,
+            'departamento_unidad' => $request->departamento_unidad,
+            'telefono' => $request->telefono,
+            'fecha_de_actualizacion' => now()
+        ];
+
+        // Si escribió una contraseña nueva, la encripta y guarda
+        if ($request->filled('nueva_password')) {
+            $datos['contrasena_hash'] = Hash::make($request->nueva_password);
+        }
+
+        DB::table('usuarios')->where('id', session('usuario_id'))->update($datos);
+
+        // Actualiza el nombre en la sesión por si lo modificó
+        session(['usuario_nombre' => $request->nombre . ' ' . $request->apellido]);
+
+        return back()->with('exito', '✅ Tu perfil ha sido actualizado correctamente.');
+    }
 }
 
 

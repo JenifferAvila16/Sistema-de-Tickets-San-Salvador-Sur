@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <div style="text-align: center; margin-bottom: 15px;">
-    <img src="{{ asset('img/logoSSS2.jpeg') }}" alt="Logotipo oficial de la Alcaldía Municipal de San Salvador Sur, con la identificación institucional de la municipalidad sobre un fondo blanco." style="max-height: 80px; width: auto;">
-</div>
+
+
     <title>Acceso Institucional - Alcaldía San Salvador Sur</title>
     <link href="https://googleapis.com" rel="stylesheet">
     <style>
@@ -26,6 +25,9 @@
 <body>
 
 <div class="login-card">
+    <div style="text-align: center; margin-bottom: 18px;">
+        <img src="{{ asset('img/logoSSS.jpeg') }}" alt="Alcaldía Municipal de San Salvador Sur" style="max-height: 175px; width: auto; display: inline-block;">
+    </div>
 
     <h1> Alcaldía Municipal de San Salvador Sur</h1>
     <p class="subtitulo">Sistema de Soporte Técnico (TI)</p>
@@ -45,29 +47,35 @@
         <input type="email" name="correo" placeholder="usuario@sansalvadorsur.gob.sv" required>
 
         <!-- Campo de Contraseña con Iconos SVG -->
-        <label>Contraseña:</label>
-        <div style="position: relative; display: flex; align-items: center;">
-            <input type="password" id="campo-password" name="password" placeholder="••••••••" required style="padding-right: 40px;">
-            <span onclick="togglePassword()" style="position: absolute; right: 12px; cursor: pointer; display: flex; align-items: center; color: #64748b;" title="Mostrar/Ocultar contraseña">
-                <svg id="icono-abierto" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
+            <label>Contraseña (mínimo 6 caracteres):</label>
+        <div style="position: relative; width: 100%; display: flex; align-items: center;">
+            <input type="password" id="pass-login" name="password" minlength="6" placeholder="••••••••" autocomplete="new-password" required style="width: 100%; padding-right: 42px;">
+            <button type="button" onclick="togglePass('pass-login', this)" aria-label="Mostrar contraseña" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: auto; margin: 0; padding: 0; background: none; border: none; cursor: pointer; color: #64748b; display: flex; align-items: center;">
+                <svg class="icono-ojo-abierto" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                    <circle cx="12" cy="12" r="3"/>
                 </svg>
-                <svg id="icono-cerrado" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                <svg class="icono-ojo-cerrado" style="display: none;" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                    <line x1="2" y1="2" x2="22" y2="22"/>
                 </svg>
-            </span>
+            </button>
         </div>
-
         <button type="submit">Ingresar al Sistema</button>
-    </form>
-    <div style="text-align: right; margin-top: 10px;">
-    <a href="/olvide-password" style="color: #001BA0; font-size: 13px; text-decoration: none; font-weight: 600;">¿Olvidaste tu contraseña?</a>
-</div>
 
-    <a href="/registro" class="btn-registro"> ¿No tienes cuenta? Regístrate aquí</a>
-</div>
+        <div style="text-align: right; margin-top: 10px;">
+            <a href="/olvide-password" style="color: #001BA0; font-size: 13px; text-decoration: none; font-weight: 600;">¿Olvidaste tu contraseña?</a>
+            <div style="text-align: center; margin-top: 22px; padding-top: 18px; border-top: 1px solid #e2e8f0;">
+        <p style="margin: 0 0 8px 0; color: #64748b; font-size: 13.5px;">¿Aún no tienes usuario registrado?</p>
+        <a href="/registro" style="display: inline-block; background-color: #CAFBFF; color: #000060; text-decoration: none; font-weight: 700; font-size: 14px; padding: 10px 20px; border-radius: 8px; transition: 0.2s;">
+            Crear Nueva Cuenta
+        </a>
+    </div>
+        </div>
+    </form>
+
 
 <script>
     function togglePassword() {

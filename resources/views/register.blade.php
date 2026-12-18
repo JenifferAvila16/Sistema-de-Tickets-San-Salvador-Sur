@@ -23,9 +23,9 @@
 
 <div class="card">
     <div style="text-align: center; margin-bottom: 15px;">
-    <img src="{{ asset('img/logoSSS2.jpeg') }}" alt="Logotipo oficial de la Alcaldía Municipal de San Salvador Sur, con la identificación institucional de la municipalidad sobre un fondo blanco." style="max-height: 80px; width: auto;">
+    <img src="{{ asset('img/logoSSS2.jpeg') }}" alt="Logotipo oficial de la Alcaldía Municipal de San Salvador Sur, con la identificación institucional de la municipalidad sobre un fondo blanco." style="max-height: 200px; width: auto;">
 </div>
-    <h1>🏛️ Alcaldía San Salvador Sur</h1>
+    <h1> Alcaldía San Salvador Sur</h1>
     <p class="subtitulo">Registro de Nuevo Empleado</p>
 
     @if($errors->any())
@@ -37,19 +37,19 @@
     @endif
 
     <form action="{{ route('register.post') }}" method="POST">
-        @csrf
-        <div class="grid-2">
+                @csrf
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div>
                 <label>Nombre:</label>
-                <input type="text" name="nombre" required>
+                <input type="text" name="nombre" placeholder="Ej. Juan" required>
             </div>
             <div>
                 <label>Apellido:</label>
-                <input type="text" name="apellido" required>
+                <input type="text" name="apellido" placeholder="Ej. Pérez" required>
             </div>
         </div>
 
-        <div class="grid-2">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div>
                 <label>Cargo:</label>
                 <input type="text" name="cargo" placeholder="Ej. Auxiliar Administrativo" required>
@@ -60,10 +60,21 @@
             </div>
         </div>
 
-        <div class="grid-2">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+                <label>Teléfono Ext. / Celular:</label>
+                <input type="text" name="telefono" placeholder="Ej. 7777-0000" required>
+            </div>
+            <div>
+                <label>Nombre de Usuario:</label>
+                <input type="text" name="nombre_solicitante" placeholder="Ej. jperez" autocomplete="new-password" required>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div>
                 <label>Distrito Municipal:</label>
-                <select name="distrito">
+                <select name="distrito" required>
                     <option value="San Marcos">San Marcos</option>
                     <option value="Santo Tomas">Santo Tomás</option>
                     <option value="Panchimalco">Panchimalco</option>
@@ -72,43 +83,39 @@
                 </select>
             </div>
             <div>
-                <label>Teléfono / Extensión:</label>
-                <input type="text" name="telefono" placeholder="Ej. 2222-0000" required>
+                <label>Correo Institucional:</label>
+                <input type="email" name="correo" placeholder="nombre.apellido@sansalvadorsur.gob.sv" autocomplete="off" required>
             </div>
         </div>
 
-        <label>Correo Institucional:</label>
-        <input type="email" name="correo_institucional" placeholder="nombre.apellido@sansalvadorsur.gob.sv" required>
-
-        <label>Contraseña:</label>
-<div style="position: relative; display: flex; align-items: center;">
-    <input type="password" id="campo-password" name="password" placeholder="••••••••" required style="padding-right: 40px;">
-    <span onclick="togglePassword()" style="position: absolute; right: 12px; cursor: pointer; display: flex; align-items: center; color: #64748b;" title="Mostrar/Ocultar contraseña">
-        <!-- Ojo Abierto (Visible por defecto) -->
-        <svg id="icono-abierto" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-            <circle cx="12" cy="12" r="3"></circle>
-        </svg>
-        <!-- Ojo Cerrado / Tachado (Oculto por defecto) -->
-        <svg id="icono-cerrado" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-            <line x1="1" y1="1" x2="23" y2="23"></line>
-        </svg>
-    </span>
-</div>
-
-
+                <label>Contraseña (mínimo 6 caracteres):</label>
+        <div style="position: relative; width: 100%; display: flex; align-items: center;">
+            <input type="password" id="pass-reg" name="password" minlength="6" placeholder="••••••••" autocomplete="new-password" required style="width: 100%; padding-right: 42px;">
+            <button type="button" onclick="togglePass('pass-reg', this)" aria-label="Mostrar contraseña" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: auto; margin: 0; padding: 0; background: none; border: none; cursor: pointer; color: #64748b; display: flex; align-items: center;">
+                <svg class="icono-ojo-abierto" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="icono-ojo-cerrado" style="display: none;" xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                    <line x1="2" y1="2" x2="22" y2="22"/>
+                </svg>
+            </button>
+        </div>
 
         <button type="submit">Crear Mi Cuenta</button>
     </form>
-
-    <a href="/login" class="link-login">⬅ ¿Ya tienes cuenta? Inicia sesión aquí</a>
+    <a href="{{ route('login') }}" class="link-login">¿Ya tienes una cuenta? Inicia sesión</a>
 </div>
+
 <script>
-    function togglePassword() {
-        const input = document.getElementById('campo-password');
-        const ojoAbierto = document.getElementById('icono-abierto');
-        const ojoCerrado = document.getElementById('icono-cerrado');
+    function togglePass(inputId, btn) {
+        const input = document.getElementById(inputId);
+        const ojoAbierto = btn.querySelector('.icono-ojo-abierto');
+        const ojoCerrado = btn.querySelector('.icono-ojo-cerrado');
+
         if (input.type === 'password') {
             input.type = 'text';
             ojoAbierto.style.display = 'none';

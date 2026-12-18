@@ -21,17 +21,44 @@ class TicketController extends Controller
                 return redirect('/login')->with('error', 'Tu sesión expiró. Inicia sesión de nuevo.');
             }
 
+            $ubicacionCompleta = "Distrito: {$request->distrito} | Área: {$request->area} | Lugar: {$request->ubicacion_exacta}";
+
+            $usuarioActual = DB::table('usuarios')->where('id', session('usuario_id'))->first();
+            $nombreCompleto = $usuarioActual ? ($usuarioActual->nombre . ' ' . $usuarioActual->apellido) : 'Usuario';
+
             $ticketId = DB::table('tickets')->insertGetId([
                 'usuario_id' => session('usuario_id'),
+                'distrito' => $request->distrito,
                 'categoria' => $request->categoria,
+                'subcategoria' => $request->subcategoria,
                 'prioridad' => $request->prioridad,
                 'asunto' => $request->asunto,
                 'descripcion_detallada' => $request->descripcion,
-                'ubicacion' => 'Distrito de ' . $request->distrito,
-                'estado' => 'abierto',
-                'fecha_creacion' => now(),
-                'fecha_actualizacion' => now(),
-            ]);
+                'ubicacion' => "Distrito: {$request->distrito} | Edificio: {$request->edificio} | Unidad: {$request->departamento_unidad} | Lugar: {$request->ubicacion_exacta}",
+                'edificio' => $request->edificio,
+                'departamento_unidad' => $request->departamento_unidad,
+                'equipo_afectado' => $request->equipo_afectado,
+                'tipo_equipo' => $request->tipo_equipo,
+                'numero_inventario' => $request->numero_inventario,
+                'telefono_contacto' => $request->telefono_contacto,
+                'estado'       => 'abierto',
+    'fecha_creacion' => now(),
+    'fecha_actualizacion' => now(),
+]);
+
+// Ahora sí, registra el historial cronológico debajo:
+$usuarioActual = DB::table('usuarios')->where('id', session('usuario_id'))->first();
+$nombreCompleto = $usuarioActual ? ($usuarioActual->nombre . ' ' . $usuarioActual->apellido) : 'Usuario';
+
+DB::table('tickets_historial')->insert([
+    'ticket_id' => $ticketId,
+    'usuario_id' => session('usuario_id'),
+    'estado_anterior' => 'nuevo',
+    'estado_nuevo' => 'abierto',
+    'comentario' => "Ticket creado por {$nombreCompleto}. Distrito de {$request->distrito}.",
+    'fecha_cambio' => now()
+]);
+;
 
             if ($request->hasFile('archivo')) {
                 $archivo = $request->file('archivo');
@@ -52,40 +79,57 @@ class TicketController extends Controller
         }
     }
 
-    public function index(Request $request)
+        public function index(Request $request)
     {
         if (!session('usuario_id')) {
             return redirect('/login');
         }
 
         $query = DB::table('tickets')
-            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-            ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito');
+            ->join('usuarios as solicitante', 'tickets.usuario_id', '=', 'solicitante.id')
+            ->leftJoin('usuarios as tecnico', 'tickets.tecnico_id', '=', 'tecnico.id')
+            ->select(
+                'tickets.*',
+                'solicitante.nombre as reportado_por',
+                'solicitante.apellido',
+                'solicitante.distrito',
+                'tecnico.nombre as tecnico_nombre',
+                'tecnico.apellido as tecnico_apellido'
+            );
 
         $rolActual = strtolower(trim(session('usuario_rol')));
 
         if ($rolActual === 'solicitante') {
             $query->where('tickets.usuario_id', session('usuario_id'));
-    }
-        if (!in_array($rolActual, ['administrador', 'solicitante', 'tecnico'])) {
-            $query->where('tickets.usuario_id', session('usuario_id'));
+        } elseif ($rolActual === 'tecnico') {
+            $query->where('tickets.tecnico_id', session('usuario_id'));
         }
 
         if ($request->filled('buscar')) {
             $query->where('tickets.asunto', 'ILIKE', '%' . $request->buscar . '%');
         }
-
         if ($request->filled('estado')) {
             $query->where('tickets.estado', $request->estado);
         }
-
         if ($request->filled('distrito')) {
-            $query->where('usuarios.distrito', $request->distrito);
+            $query->where('solicitante.distrito', $request->distrito);
         }
+                if ($request->filled('prioridad')) {
+            $query->where('tickets.prioridad', $request->prioridad);
+        }
+        if ($request->filled('fecha')) {
+            $query->whereDate('tickets.fecha_creacion', $request->fecha);
+        }
+
 
         $tickets = $query->orderBy('tickets.id', 'desc')->get();
 
-        return view('panel_tickets', compact('tickets'));
+        $tecnicos = DB::table('usuarios')
+            ->where('rol', 'tecnico')
+            ->where('estado', 'activo')
+            ->get();
+
+        return view('panel_tickets', compact('tickets', 'tecnicos'));
     }
 
 
@@ -93,6 +137,58 @@ class TicketController extends Controller
         public function actualizarEstado(Request $request, int $id)
     {
         try {
+            $ticketActual = DB::table('tickets')->where('id', $id)->first();
+
+                    $datosActualizar = [
+            'estado' => $request->estado,
+            'fecha_actualizacion' => now()
+        ];
+
+        // Si el administrador seleccionó un técnico, lo asigna
+        if ($request->has('tecnico_id') && $request->tecnico_id !== '') {
+            $datosActualizar['tecnico_id'] = $request->tecnico_id;
+            if ($request->estado === 'abierto') {
+                $datosActualizar['estado'] = 'asignado';
+                if (in_array($request->estado, ['en_proceso', 'pendiente']) && !$ticketActual->fecha_inicio_atencion) {
+    $datosActualizar['fecha_inicio_atencion'] = now();
+}
+            }
+        }
+        $acciones = [];
+
+if ($request->filled('tecnico_id')) {
+    $tec = DB::table('usuarios')->where('id', $request->tecnico_id)->first();
+    if ($tec) {
+        $acciones[] = "Ticket asignado al técnico {$tec->nombre} {$tec->apellido}.";
+    }
+}
+
+if ($request->estado !== $ticketActual->estado) {
+    if ($request->estado === 'en_proceso') {
+        $acciones[] = "Técnico inició la atención.";
+    } elseif ($request->estado === 'en_espera') {
+        $acciones[] = "Atención puesta en espera.";
+    } elseif ($request->estado === 'resuelto') {
+        $acciones[] = "Ticket marcado como resuelto.";
+    } elseif ($request->estado === 'cancelado') {
+        $acciones[] = "Solicitud cancelada.";
+    } else {
+        $acciones[] = "Estado cambiado a " . strtoupper(str_replace('_', ' ', $request->estado)) . ".";
+    }
+
+}
+
+if ($request->filled('comentario')) {
+    $acciones[] = "Comentario agregado: \"{$request->comentario}\"";
+}
+
+$comentarioFinal = count($acciones) > 0
+    ? implode(' ', $acciones)
+    : 'Actualización registrada desde el Panel de Soporte Técnico.';
+
+
+        DB::table('tickets')->where('id', $id)->update($datosActualizar);
+
             $ticketActual = DB::table('tickets')->where('id', $id)->first();
 
             DB::table('tickets')
@@ -105,6 +201,20 @@ class TicketController extends Controller
             $comentarioFinal = $request->filled('comentario')
                 ? $request->comentario
                 : 'Estado actualizado desde el Panel de Soporte Técnico.';
+                // Fecha de Asignación
+if ($request->filled('tecnico_id') && !$ticketActual->fecha_asignacion) {
+    $datosActualizar['fecha_asignacion'] = now();
+}
+
+//  Fecha de Inicio de Atención
+if ($request->estado === 'pendiente' && !$ticketActual->fecha_inicio_atencion) {
+    $datosActualizar['fecha_inicio_atencion'] = now();
+}
+//  Fecha de Resolución
+if ($request->estado    === 'resuelto' && !$ticketActual->fecha_resolucion) {
+    $datosActualizar['fecha_resolucion'] = now();
+}
+
 
             DB::table('tickets_historial')->insert([
                 'ticket_id' => $id,
@@ -127,14 +237,22 @@ class TicketController extends Controller
         }
 
         $ticket = DB::table('tickets')
-            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-            ->select('tickets.*', 'usuarios.nombre as reportado_por', 'usuarios.apellido', 'usuarios.distrito')
-            ->where('tickets.id', $id)
-            ->first();
+        ->join('usuarios as solicitante', 'tickets.usuario_id', '=', 'solicitante.id')
+        ->leftJoin('usuarios as tecnico', 'tickets.tecnico_id', '=', 'tecnico.id')
+        ->select(
+        'tickets.*',
+        'solicitante.nombre as reportado_por',
+        'solicitante.apellido',
+        'solicitante.distrito',
+        'tecnico.nombre as tecnico_nombre',
+        'tecnico.apellido as tecnico_apellido'
+    )
+    ->where('tickets.id', $id)
+    ->first();
 
         $historial = DB::table('tickets_historial')
-            ->join('usuarios', 'tickets_historial.usuario_id', '=', 'usuarios.id')
-            ->select('tickets_historial.*', 'usuarios.nombre as modificado_por')
+            ->join('usuarios as modificador', 'tickets_historial.usuario_id', '=', 'modificador.id')
+            ->select('tickets_historial.*', 'modificador.nombre as modificado_por')
             ->where('tickets_historial.ticket_id', $id)
             ->orderBy('tickets_historial.id', 'desc')
             ->get();
@@ -217,6 +335,122 @@ class TicketController extends Controller
             return "Error al cargar estadísticas: " . $e->getMessage();
         }
     }
+        public function exportarExcel(Request $request)
+    {
+        if (!session('usuario_id')) {
+            return redirect('/login');
+        }
+
+        $rolActual = strtolower(trim(session('usuario_rol')));
+        if (!in_array($rolActual, ['administrador', 'tecnico'])) {
+            return redirect('/panel');
+        }
+
+        $query = DB::table('tickets')
+            ->join('usuarios as solicitante', 'tickets.usuario_id', '=', 'solicitante.id')
+            ->leftJoin('usuarios as tecnico', 'tickets.tecnico_id', '=', 'tecnico.id')
+            ->select(
+                'tickets.id',
+                'tickets.asunto',
+                'tickets.categoria',
+                'tickets.prioridad',
+                'tickets.estado',
+                'tickets.ubicacion',
+                'tickets.fecha_creacion',
+                'solicitante.nombre as sol_nombre',
+                'solicitante.apellido as sol_apellido',
+                'solicitante.distrito',
+                'tecnico.nombre as tec_nombre',
+                'tecnico.apellido as tec_apellido'
+            );
+
+        if ($rolActual === 'tecnico') {
+            $query->where('tickets.tecnico_id', session('usuario_id'));
+        }
+        if ($request->filled('buscar')) {
+            $query->where('tickets.asunto', 'ILIKE', '%' . $request->buscar . '%');
+        }
+        if ($request->filled('estado')) {
+            $query->where('tickets.estado', $request->estado);
+        }
+        if ($request->filled('distrito')) {
+            $query->where('solicitante.distrito', $request->distrito);
+        }
+
+        $tickets = $query->orderBy('tickets.id', 'desc')->get();
+        $nombreArchivo = 'Reporte_Tickets_SSS_' . date('Y-m-d_His') . '.xls';
+        $fechaGeneracion = date('d/m/Y h:i A');
+
+        $html = '
+        <html xmlns:x="urn:schemas-microsoft-com:office:excel">
+        <head>
+            <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+            <style>
+                body { font-family: Calibri, Arial, sans-serif; }
+                .titulo { background-color: #000060; color: #ffffff; font-size: 16pt; font-weight: bold; text-align: center; padding: 12px; }
+                .subtitulo { background-color: #CAFBFF; color: #000060; font-size: 11pt; font-weight: bold; text-align: center; padding: 8px; }
+                th { background-color: #001BA0; color: #ffffff; font-weight: bold; border: 1px solid #000060; padding: 10px; text-align: center; }
+                td { border: 1px solid #cbd5e1; padding: 8px; vertical-align: middle; }
+                .texto-plano { mso-number-format:"\@"; text-align: center; }
+                .centro { text-align: center; font-weight: bold; }
+            </style>
+        </head>
+        <body>
+            <table>
+                <tr>
+                    <td colspan="10" class="titulo">ALCALDÍA MUNICIPAL DE SAN SALVADOR SUR</td>
+                </tr>
+                <tr>
+                    <td colspan="10" class="subtitulo">REPORTE DE SOPORTE TÉCNICO (TI) — Generado el: ' . $fechaGeneracion . '</td>
+                </tr>
+                <tr><td colspan="10"></td></tr>
+                <thead>
+                    <tr>
+                        <th width="80">ID Ticket</th>
+                        <th width="250">Asunto del Reporte</th>
+                        <th width="130">Categoría</th>
+                        <th width="110">Prioridad</th>
+                        <th width="110">Estado</th>
+                        <th width="180">Solicitante</th>
+                        <th width="150">Distrito</th>
+                        <th width="320">Ubicación Específica</th>
+                        <th width="180">Técnico Asignado</th>
+                        <th width="170">Fecha de Creación</th>
+                    </tr>
+                </thead>
+                <tbody>';
+
+        foreach ($tickets as $t) {
+            $tecnico = $t->tec_nombre ? ($t->tec_nombre . ' ' . $t->tec_apellido) : 'Sin asignar';
+            $fechaFormateada = $t->fecha_creacion ? date('d/m/Y h:i A', strtotime($t->fecha_creacion)) : '';
+
+            $html .= '
+                    <tr>
+                        <td class="centro">#' . $t->id . '</td>
+                        <td>' . htmlspecialchars($t->asunto) . '</td>
+                        <td class="centro">' . htmlspecialchars($t->categoria) . '</td>
+                        <td class="centro">' . strtoupper($t->prioridad) . '</td>
+                        <td class="centro">' . strtoupper($t->estado) . '</td>
+                        <td>' . htmlspecialchars($t->sol_nombre . ' ' . $t->sol_apellido) . '</td>
+                        <td>' . htmlspecialchars($t->distrito) . '</td>
+                        <td>' . htmlspecialchars($t->ubicacion) . '</td>
+                        <td>' . htmlspecialchars($tecnico) . '</td>
+                        <td class="texto-plano">' . $fechaFormateada . '</td>
+                    </tr>';
+        }
+
+        $html .= '
+                </tbody>
+            </table>
+        </body>
+        </html>';
+
+        return response($html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"$nombreArchivo\"",
+        ]);
+    }
+
 
 }
 

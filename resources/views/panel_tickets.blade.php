@@ -188,28 +188,36 @@
         .estado-abierto { background-color: #dcfce7; color: #166534; }
         .estado-pendiente, .estado-asignado { background-color: #fef3c7; color: #92400e; }
         .estado-resuelto, .estado-cerrado { background-color: #f1f5f9; color: #475569; }
+        .estado-en_proceso { background: #fef3c7; color: #b45309; }
+        .estado-en_espera { background: #ffedd5; color: #c2410c; }
+        .estado-cancelado { background: #fee2e2; color: #991b1b; }
     </style>
 </head>
 <body>
 
 <!-- Barra Institucional -->
 <nav class="navbar">
-    <div class="navbar-brand">
-        <img src="{{ asset('img/logoSSS.jpeg') }}" alt="San Salvador Sur">
+    <div class="navbar-brand" style="display: flex; align-items: center; gap: 12px;">
+        <img src="{{ asset('img/logoSSS.jpeg') }}" alt="San Salvador Sur" style="height: 90px; width: auto; background: white; padding: 4px 8px; border-radius: 6px;">
         <div>
-            <div style="font-weight: 700; font-size: 25px;">Alcaldía Municipal de San Salvador Sur</div>
-            <div style="font-size: 20px; color: #fefeff;">Soporte Técnico (TI)</div>
+            <div style="font-weight: 700; font-size: 30px;">Alcaldía San Salvador Sur</div>
+            <div style="font-size: 11px; color: #CAFBFF;">Sistema de Soporte Técnico (TI)</div>
         </div>
     </div>
 
-    <div class="navbar-links">
-        <a href="/">Nuevo Ticket</a>
-        <a href="/panel" class="activo">Panel de Tickets</a>
-        <a href="/dashboard">Estadísticas</a>
-        @if(session('usuario_rol') === 'administrador' || session('usuario_rol') === 'admin')
-            <a href="/usuarios">Gestionar Usuarios</a>
+        <div class="navbar-links">
+        <a href="/" class="{{ request()->is('/') ? 'activo' : '' }}">Nuevo Ticket</a>
+        <a href="/panel" class="{{ request()->is('panel') ? 'activo' : '' }}">Panel de Tickets</a>
+
+        @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
+            <a href="/dashboard" class="{{ request()->is('dashboard') ? 'activo' : '' }}">Estadísticas</a>
         @endif
-        <span class="user-pill"> {{ session('usuario_nombre') }}</span>
+
+        @if(strtolower(trim(session('usuario_rol'))) === 'administrador')
+            <a href="/usuarios" class="{{ request()->is('usuarios') ? 'activo' : '' }}">Gestionar Usuarios</a>
+        @endif
+
+        <a href="/mi-perfil" class="user-pill" title="Editar mis datos">👤 {{ session('usuario_nombre') }} (Mi Perfil)</a>
         <a href="{{ route('logout') }}" class="btn-logout">Cerrar Sesión</a>
     </div>
 </nav>
@@ -219,7 +227,7 @@
         <div class="header-panel">
             <div>
                 <h1>Panel de Soporte Técnico (TI)</h1>
-                <p style="margin: 4px 0 0 0; color: #64748b; font-size: 14px;">Gestión de incidencidentes municipales por distrito</p>
+                <p style="margin: 4px 0 0 0; color: #64748b; font-size: 14px;">Gestión de incidencientes municipales por distrito</p>
             </div>
             <a href="/" class="btn-nuevo">+ Crear Nuevo Ticket</a>
         </div>
@@ -227,6 +235,14 @@
         <!-- Barra de Búsqueda y Filtros -->
         <form action="/panel" method="GET" class="filtros-bar">
             <input type="text" name="buscar" value="{{ request('buscar') }}" placeholder=" Buscar por asunto del reporte...">
+            <input type="date" name="fecha" value="{{ request('fecha') }}" title="Filtrar por fecha de creación">
+
+                        @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
+                <a href="{{ route('tickets.exportar', request()->query()) }}" style="background-color: #16a34a; color: white; text-decoration: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 6px;">
+                    📥 Exportar Excel
+                </a>
+            @endif
+
 
             <select name="estado">
                 <option value="">Todos los estados</option>
@@ -236,6 +252,15 @@
                 <option value="resuelto" {{ request('estado') == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
                 <option value="cerrado" {{ request('estado') == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
             </select>
+                        <select name="prioridad">
+                <option value="">Todas las prioridades</option>
+                <option value="alta" {{ request('prioridad') == 'alta' ? 'selected' : '' }}>Alta</option>
+                <option value="media" {{ request('prioridad') == 'media' ? 'selected' : '' }}>Media</option>
+                <option value="baja" {{ request('prioridad') == 'baja' ? 'selected' : '' }}>Baja</option>
+            </select>
+
+            <input type="date" name="fecha" value="{{ request('fecha') }}" title="Filtrar por fecha de creación">
+
 
             <select name="distrito">
                 <option value="">Todos los distritos</option>
@@ -250,51 +275,80 @@
             <a href="/panel" class="btn-limpiar">Limpiar</a>
         </form>
 
-               <div class="table-responsive">
+                <div class="table-responsive">
             <table>
-                <thead>
+                                <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>Ticket</th>
                         <th>Asunto</th>
-                        <th>Reportado Por</th>
-                        <th>Distrito</th>
+                        <th>Categoría</th>
                         <th>Prioridad</th>
-                        <th>Estado Actual</th>
+                        <th>Técnico</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
                         @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
+                            <th>Reportado Por / Ubicación</th>
                             <th>Actualizar Estado</th>
                         @endif
                     </tr>
                 </thead>
-                <tbody>
+
+                                <tbody>
                     @foreach($tickets as $ticket)
                     <tr>
-                        <td><strong style="color: #000060;">#{{ $ticket->id }}</strong></td>
+                        <td><strong style="color: #000060;">TK-{{ str_pad($ticket->id, 5, '0', STR_PAD_LEFT) }}</strong></td>
                         <td>
                             <strong style="color: #0f172a;">{{ $ticket->asunto }}</strong><br>
-                            <small style="color: #64748b;">{{ $ticket->categoria }}</small> |
                             <a href="{{ route('tickets.show', $ticket->id) }}" style="color: #001BA0; font-weight: 700; text-decoration: none; font-size: 13px;">
                                 🔍 Ver detalles e historial
                             </a>
                         </td>
-                        <td>{{ $ticket->reportado_por }} {{ $ticket->apellido ?? '' }}</td>
-                        <td>{{ $ticket->distrito }}</td>
+                        <td>{{ $ticket->categoria }}</td>
                         <td><span class="badge prioridad-{{ strtolower($ticket->prioridad) }}">{{ $ticket->prioridad }}</span></td>
-                        <td><span class="badge estado-{{ strtolower($ticket->estado) }}">{{ $ticket->estado }}</span></td>
+                        <td>
+                            @if($ticket->tecnico_nombre)
+                                <span style="background: #e0e7ff; color: #1e1b4b; padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 700;">
+                                    🛠️ {{ $ticket->tecnico_nombre }} {{ $ticket->tecnico_apellido }}
+                                </span>
+                            @else
+                                <span style="color: #94a3b8; font-size: 12px; font-style: italic;">Sin asignar</span>
+                            @endif
+                        </td>
+                        <td><span class="badge estado-{{ strtolower($ticket->estado) }}">{{ str_replace('_', ' ', $ticket->estado) }}</span></td>
+                        <td>{{ $ticket->fecha_creacion ? date('d/m/Y', strtotime($ticket->fecha_creacion)) : '' }}</td>
 
                         @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
+                        <td>
+                            <strong>{{ $ticket->reportado_por }} {{ $ticket->apellido ?? '' }}</strong><br>
+                            <small style="color: #475569;">{{ $ticket->ubicacion }}</small>
+                        </td>
                         <td>
                             <form action="{{ route('tickets.estado', $ticket->id) }}" method="POST" style="display: flex; flex-direction: column; gap: 6px;">
                                 @csrf
                                 <div style="display: flex; gap: 5px;">
-                                    <select name="estado" style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px; flex: 1;">
-                                        <option value="abierto" {{ $ticket->estado == 'abierto' ? 'selected' : '' }}>Abierto</option>
-                                        <option value="pendiente" {{ $ticket->estado == 'pendiente' ? 'selected' : '' }}>Pendiente</option>
-                                        <option value="asignado" {{ $ticket->estado == 'asignado' ? 'selected' : '' }}>Asignado</option>
-                                        <option value="resuelto" {{ $ticket->estado == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
-                                        <option value="cerrado" {{ $ticket->estado == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
+                                    <select name="estado">
+                                    <option value="">Todos los estados</option>
+                                    <option value="abierto" {{ request('estado') == 'abierto' ? 'selected' : '' }}>Abierto</option>
+                                    <option value="asignado" {{ request('estado') == 'asignado' ? 'selected' : '' }}>Asignado</option>
+                                    <option value="en_proceso" {{ request('estado') == 'en_proceso' ? 'selected' : '' }}>En proceso</option>
+                                    <option value="en_espera" {{ request('estado') == 'en_espera' ? 'selected' : '' }}>En espera</option>
+                                    <option value="resuelto" {{ request('estado') == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
+                                    <option value="cerrado" {{ request('estado') == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
+                                    <option value="cancelado" {{ request('estado') == 'cancelado' ? 'selected' : '' }}>Cancelado</option>
                                     </select>
                                     <button type="submit" style="background: #000060; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 13px;">Guardar</button>
                                 </div>
+                                @if(strtolower(trim(session('usuario_rol'))) === 'administrador')
+                                <select name="tecnico_id" style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12.5px; width: 100%;">
+                                    <option value="">-- Asignar Técnico --</option>
+                                    @foreach($tecnicos as $tec)
+                                        <option value="{{ $tec->id }}" {{ $ticket->tecnico_id == $tec->id ? 'selected' : '' }}>
+                                            🛠️ {{ $tec->nombre }} {{ $tec->apellido }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @endif
+
                                 <input type="text" name="comentario" placeholder="Comentario opcional..." style="padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12px; width: 100%;">
                             </form>
                         </td>

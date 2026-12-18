@@ -151,25 +151,32 @@
 <body>
 
 <nav class="navbar">
+    <div class="navbar-brand" style="display: flex; align-items: center; gap: 12px;">
+        <img src="{{ asset('img/logoSSS.jpeg') }}" alt="San Salvador Sur" style="height: 90px; width: auto; background: white; padding: 4px 8px; border-radius: 6px;">
+        <div>
+            <div style="font-weight: 700; font-size: 30px;">Alcaldía San Salvador Sur</div>
+            <div style="font-size: 11px; color: #CAFBFF;">Sistema de Soporte Técnico</div>
+        </div>
+    </div>
+
     <div class="navbar-links">
-    <a href="/">Nuevo Ticket</a>
-    <a href="/panel">Panel de Tickets</a>
+        <a href="/" class="{{ request()->is('/') ? 'activo' : '' }}">Nuevo Ticket</a>
+        <a href="/panel" class="{{ request()->is('panel') ? 'activo' : '' }}">Panel de Tickets</a>
 
-    <!-- Estadísticas (Dashboard): Solo visible para Administrador y Técnico -->
-    @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'admin', 'tecnico']))
-        <a href="/dashboard">Estadísticas</a>
-    @endif
+        @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
+            <a href="/dashboard" class="{{ request()->is('dashboard') ? 'activo' : '' }}">Estadísticas</a>
+        @endif
 
-    <!-- Gestionar Usuarios: Solo visible para el Administrador -->
-    @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'admin']))
-        <a href="/usuarios">Gestionar Usuarios</a>
-    @endif
+        @if(strtolower(trim(session('usuario_rol'))) === 'administrador')
+            <a href="/usuarios" class="{{ request()->is('usuarios') ? 'activo' : '' }}">Gestionar Usuarios</a>
+        @endif
 
-    <span class="user-pill">👤 {{ session('usuario_nombre') }}</span>
-    <a href="{{ route('logout') }}" class="btn-logout">Cerrar Sesión</a>
-</div>
+        <a href="/mi-perfil" class="user-pill" title="Editar mis datos">👤 {{ session('usuario_nombre') }} (Mi Perfil)</a>
+        <a href="{{ route('logout') }}" class="btn-logout">Cerrar Sesión</a>
+    </div>
 
 </nav>
+
 
 <div class="main-wrapper">
     <div class="container">
@@ -214,17 +221,79 @@
                 </div>
             </div>
 
-            <div class="form-group">
-                <label>Distrito Municipal:</label>
-                <select name="distrito">
-                    <option value="San Marcos">San Marcos</option>
-                    <option value="Santo Tomas">Santo Tomás</option>
-                    <option value="Panchimalco">Panchimalco</option>
-                    <option value="Santiago Texacuangos">Santiago Texacuangos</option>
-                    <option value="Rosario de Mora">Rosario de Mora</option>
-                </select>
-            </div>
+            <div class="grid-2">
+    <div class="form-group">
+        <label>Categoría:</label>
+        <select name="categoria" required>
+            <option value="Hardware">Hardware</option>
+            <option value="Software">Software</option>
+            <option value="Redes e Internet">Redes e Internet</option>
+            <option value="Impresoras y Escáneres">Impresoras y Escáneres</option>
+            <option value="Cuentas y Accesos">Cuentas y Accesos</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Subcategoría:</label>
+        <input type="text" name="subcategoria" placeholder="Ej. Falla de encendido, Sin red, Office..." required>
+    </div>
+</div>
 
+<div class="grid-2">
+    <div class="form-group">
+        <label>Distrito Municipal (Ubicación):</label>
+        <select name="distrito" required>
+            <option value="San Marcos">San Marcos</option>
+            <option value="Santo Tomas">Santo Tomás</option>
+            <option value="Panchimalco">Panchimalco</option>
+            <option value="Santiago Texacuangos">Santiago Texacuangos</option>
+            <option value="Rosario de Mora">Rosario de Mora</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Edificio:</label>
+        <input type="text" name="edificio" placeholder="Ej. Edificio Central, Anexo 2, Alcaldía..." required>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="form-group">
+        <label>Departamento o Unidad:</label>
+        <input type="text" name="departamento_unidad" placeholder="Ej. Registro Familiar, Catastro..." required>
+    </div>
+    <div class="form-group">
+        <label>Teléfono o Extensión de Contacto:</label>
+        <input type="text" name="telefono_contacto" placeholder="Ej. Ext. 104 / 2222-0000" required>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="form-group">
+        <label>Tipo de Equipo:</label>
+        <select name="tipo_equipo" required>
+            <option value="Computadora de Escritorio">Computadora de Escritorio</option>
+            <option value="Laptop">Laptop</option>
+            <option value="Impresora / Escáner">Impresora / Escáner</option>
+            <option value="Teléfono IP">Teléfono IP</option>
+            <option value="Router / Switch / Red">Router / Switch / Red</option>
+            <option value="Otro Equipo">Otro Equipo</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Equipo Afectado (Marca / Modelo):</label>
+        <input type="text" name="equipo_afectado" placeholder="Ej. Dell OptiPlex 3080 / HP LaserJet" required>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="form-group">
+        <label>Número de Inventario (Cuando corresponda):</label>
+        <input type="text" name="numero_inventario" placeholder="Ej. INV-SSS-2026-045 (Opcional)">
+    </div>
+    <div class="form-group">
+        <label>Ubicación Específica (Nivel / Oficina / Escritorio):</label>
+        <input type="text" name="ubicacion_exacta" placeholder="Ej. 2do Nivel, Ventanilla 3" required>
+    </div>
+</div>
             <div class="form-group">
                 <label>Descripción detallada del fallo:</label>
                 <textarea name="descripcion" placeholder="Describe detalladamente lo que ocurre con el equipo o sistema..." required></textarea>

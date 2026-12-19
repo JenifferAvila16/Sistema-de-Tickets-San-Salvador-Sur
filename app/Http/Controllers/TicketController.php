@@ -134,93 +134,109 @@ DB::table('tickets_historial')->insert([
 
 
 
-        public function actualizarEstado(Request $request, int $id)
+           public function actualizarEstado(Request $request, int $id)
     {
+        if (!session('usuario_id')) {
+            return redirect('/login');
+        }
+
+        $rolActual = strtolower(trim(session('usuario_rol')));
+        $usuarioId = session('usuario_id');
+
+        // 1. Validar permisos por rol
+        if (!in_array($rolActual, ['administrador', 'tecnico'])) {
+            abort(403, 'Acceso denegado: tu rol no tiene permisos para modificar tickets.');
+        }
+
         try {
             $ticketActual = DB::table('tickets')->where('id', $id)->first();
-
-                    $datosActualizar = [
-            'estado' => $request->estado,
-            'fecha_actualizacion' => now()
-        ];
-
-        // Si el administrador seleccionó un técnico, lo asigna
-        if ($request->has('tecnico_id') && $request->tecnico_id !== '') {
-            $datosActualizar['tecnico_id'] = $request->tecnico_id;
-            if ($request->estado === 'abierto') {
-                $datosActualizar['estado'] = 'asignado';
+            if (!$ticketActual) {
+                abort(404, 'Ticket no encontrado.');
             }
-        }
-        if (in_array($request->estado, ['en_proceso', 'pendiente']) && !$ticketActual->fecha_inicio_atencion) {
-            $datosActualizar['fecha_inicio_atencion'] = now();
-        }
-        $acciones = [];
 
-if ($request->filled('tecnico_id')) {
-    $tec = DB::table('usuarios')->where('id', $request->tecnico_id)->first();
-    if ($tec) {
-        $acciones[] = "Ticket asignado al técnico {$tec->nombre} {$tec->apellido}.";
-    }
-}
+            // Si es técnico, solo puede modificar sus tickets asignados
+            if ($rolActual === 'tecnico' && (int)$ticketActual->tecnico_id !== (int)$usuarioId) {
+                abort(403, 'Acceso denegado: solo puedes actualizar los tickets asignados a tu bandeja.');
+            }
 
-if ($request->estado !== $ticketActual->estado) {
-    if ($request->estado === 'en_proceso') {
-        $acciones[] = "Técnico inició la atención.";
-    } elseif ($request->estado === 'en_espera') {
-        $acciones[] = "Atención puesta en espera.";
-    } elseif ($request->estado === 'resuelto') {
-        $acciones[] = "Ticket marcado como resuelto.";
-    } elseif ($request->estado === 'cancelado') {
-        $acciones[] = "Solicitud cancelada.";
-    } else {
-        $acciones[] = "Estado cambiado a " . strtoupper(str_replace('_', ' ', $request->estado)) . ".";
-    }
+            // Solo el administrador puede asignar técnicos
+            if ($rolActual !== 'administrador' && $request->filled('tecnico_id')) {
+                abort(403, 'Acceso denegado: solo el administrador puede asignar técnicos.');
+            }
 
-}
+            $estadoNuevo = $request->estado;
+            $acciones = [];
 
-if ($request->filled('comentario')) {
-    $acciones[] = "Comentario agregado: \"{$request->comentario}\"";
-}
+            // 2. Preparar arreglo base de actualización
+            $datosActualizar = [
+                'fecha_actualizacion' => now()
+            ];
 
-$comentarioFinal = count($acciones) > 0
-    ? implode(' ', $acciones)
-    : 'Actualización registrada desde el Panel de Soporte Técnico.';
+            // 3. Procesar asignación de técnico y fecha_asignacion ANTES del update
+            if ($rolActual === 'administrador' && $request->filled('tecnico_id')) {
+                $nuevoTecnicoId = (int)$request->tecnico_id;
 
+                if ($nuevoTecnicoId !== (int)$ticketActual->tecnico_id) {
+                    $datosActualizar['tecnico_id'] = $nuevoTecnicoId;
+                    $datosActualizar['fecha_asignacion'] = now();
 
-        DB::table('tickets')->where('id', $id)->update($datosActualizar);
+                    $tec = DB::table('usuarios')->where('id', $nuevoTecnicoId)->first();
+                    if ($tec) {
+                        $acciones[] = "Ticket asignado al técnico {$tec->nombre} {$tec->apellido}.";
+                    }
 
-            $ticketActual = DB::table('tickets')->where('id', $id)->first();
+                    // Si estaba abierto y no eligieron otro estado manual, pasa a asignado
+                    if ($ticketActual->estado === 'abierto' && $estadoNuevo === 'abierto') {
+                        $estadoNuevo = 'asignado';
+                    }
+                } elseif (!$ticketActual->fecha_asignacion) {
+                    $datosActualizar['fecha_asignacion'] = now();
+                }
+            }
 
-            DB::table('tickets')
-                ->where('id', $id)
-                ->update([
-                    'estado' => $request->estado,
-                    'fecha_actualizacion' => now()
-                ]);
+            // 4. Registrar fecha_inicio_atencion estrictamente al pasar a 'en_proceso'
+            if ($estadoNuevo === 'en_proceso' && !$ticketActual->fecha_inicio_atencion) {
+                $datosActualizar['fecha_inicio_atencion'] = now();
+            }
 
-            $comentarioFinal = $request->filled('comentario')
-                ? $request->comentario
-                : 'Estado actualizado desde el Panel de Soporte Técnico.';
-                // Fecha de Asignación
-if ($request->filled('tecnico_id') && !$ticketActual->fecha_asignacion) {
-    $datosActualizar['fecha_asignacion'] = now();
-}
+            // 5. Registrar fecha_resolucion al pasar a 'resuelto'
+            if ($estadoNuevo === 'resuelto' && !$ticketActual->fecha_resolucion) {
+                $datosActualizar['fecha_resolucion'] = now();
+            }
 
-//  Fecha de Inicio de Atención
-if ($request->estado === 'pendiente' && !$ticketActual->fecha_inicio_atencion) {
-    $datosActualizar['fecha_inicio_atencion'] = now();
-}
-//  Fecha de Resolución
-if ($request->estado    === 'resuelto' && !$ticketActual->fecha_resolucion) {
-    $datosActualizar['fecha_resolucion'] = now();
-}
+            $datosActualizar['estado'] = $estadoNuevo;
 
+            // 6. Ejecutar UN SOLO update() con todos los datos y fechas listos
+            DB::table('tickets')->where('id', $id)->update($datosActualizar);
+
+            // 7. Armar descripción cronológica para el historial
+            if ($estadoNuevo !== $ticketActual->estado) {
+                if ($estadoNuevo === 'en_proceso') {
+                    $acciones[] = "Técnico inició la atención (En proceso).";
+                } elseif ($estadoNuevo === 'en_espera') {
+                    $acciones[] = "Atención puesta en espera.";
+                } elseif ($estadoNuevo === 'resuelto') {
+                    $acciones[] = "Ticket marcado como resuelto.";
+                } elseif ($estadoNuevo === 'cancelado') {
+                    $acciones[] = "Solicitud cancelada.";
+                } else {
+                    $acciones[] = "Estado cambiado a " . strtoupper(str_replace('_', ' ', $estadoNuevo)) . ".";
+                }
+            }
+
+            if ($request->filled('comentario')) {
+                $acciones[] = "Comentario: \"{$request->comentario}\"";
+            }
+
+            $comentarioFinal = count($acciones) > 0
+                ? implode(' ', $acciones)
+                : 'Actualización registrada desde el Panel de Soporte Técnico.';
 
             DB::table('tickets_historial')->insert([
                 'ticket_id' => $id,
-                'usuario_id' => session('usuario_id') ?? 1,
+                'usuario_id' => $usuarioId,
                 'estado_anterior' => $ticketActual->estado,
-                'estado_nuevo' => $request->estado,
+                'estado_nuevo' => $estadoNuevo,
                 'comentario' => $comentarioFinal,
                 'fecha_cambio' => now()
             ]);
@@ -230,6 +246,7 @@ if ($request->estado    === 'resuelto' && !$ticketActual->fecha_resolucion) {
             return "Error al actualizar estado: " . $e->getMessage();
         }
     }
+
         public function show(int $id)
     {
         if (!session('usuario_id')) {

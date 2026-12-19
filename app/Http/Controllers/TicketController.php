@@ -149,10 +149,10 @@ DB::table('tickets_historial')->insert([
             $datosActualizar['tecnico_id'] = $request->tecnico_id;
             if ($request->estado === 'abierto') {
                 $datosActualizar['estado'] = 'asignado';
-                if (in_array($request->estado, ['en_proceso', 'pendiente']) && !$ticketActual->fecha_inicio_atencion) {
-    $datosActualizar['fecha_inicio_atencion'] = now();
-}
             }
+        }
+        if (in_array($request->estado, ['en_proceso', 'pendiente']) && !$ticketActual->fecha_inicio_atencion) {
+            $datosActualizar['fecha_inicio_atencion'] = now();
         }
         $acciones = [];
 
@@ -237,26 +237,46 @@ if ($request->estado    === 'resuelto' && !$ticketActual->fecha_resolucion) {
         }
 
         $ticket = DB::table('tickets')
-        ->join('usuarios as solicitante', 'tickets.usuario_id', '=', 'solicitante.id')
-        ->leftJoin('usuarios as tecnico', 'tickets.tecnico_id', '=', 'tecnico.id')
-        ->select(
-        'tickets.*',
-        'solicitante.nombre as reportado_por',
-        'solicitante.apellido',
-        'solicitante.distrito',
-        'tecnico.nombre as tecnico_nombre',
-        'tecnico.apellido as tecnico_apellido'
-    )
-    ->where('tickets.id', $id)
-    ->first();
+            ->join('usuarios as solicitante', 'tickets.usuario_id', '=', 'solicitante.id')
+            ->leftJoin('usuarios as tecnico', 'tickets.tecnico_id', '=', 'tecnico.id')
+            ->select(
+                'tickets.*',
+                'solicitante.nombre as reportado_por',
+                'solicitante.apellido',
+                'solicitante.distrito',
+                'tecnico.nombre as tecnico_nombre',
+                'tecnico.apellido as tecnico_apellido'
+            )
+            ->where('tickets.id', $id)
+            ->first();
 
-        $historial = DB::table('tickets_historial')
-            ->join('usuarios as modificador', 'tickets_historial.usuario_id', '=', 'modificador.id')
-            ->select('tickets_historial.*', 'modificador.nombre as modificado_por')
+        if (!$ticket) {
+            abort(404, 'El ticket solicitado no existe.');
+        }
+
+        $rolActual = strtolower(trim(session('usuario_rol')));
+        $usuarioId = session('usuario_id');
+
+        if ($rolActual === 'solicitante' && (int)$ticket->usuario_id !== (int)$usuarioId) {
+            abort(403, 'Acceso denegado: no tienes permiso para consultar este ticket.');
+        }
+
+        if ($rolActual === 'tecnico' && (int)$ticket->tecnico_id !== (int)$usuarioId) {
+            abort(403, 'Acceso denegado: este ticket no está asignado a tu usuario.');
+        }
+
+                        $historial = DB::table('tickets_historial')
+            ->join('usuarios', 'tickets_historial.usuario_id', '=', 'usuarios.id')
+            ->select(
+                'tickets_historial.*',
+                'usuarios.nombre as modificado_por',
+                'usuarios.apellido',
+                'usuarios.rol',
+                'usuarios.rol as rol_usuario'
+            )
             ->where('tickets_historial.ticket_id', $id)
-            ->orderBy('tickets_historial.id', 'desc')
+            ->orderBy('tickets_historial.fecha_cambio', 'asc')
             ->get();
-
         $adjuntos = DB::table('tickets_adjuntos')
             ->where('ticket_id', $id)
             ->get();

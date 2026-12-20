@@ -277,7 +277,7 @@
         </div>
 
         <!-- Archivos Adjuntos -->
-        <h3>Archivos Adjuntos / Evidencia</h3>
+        <h3>Archivos Adjuntos </h3>
         @if($adjuntos->count() > 0)
             <div>
                 @foreach($adjuntos as $adj)
@@ -291,26 +291,23 @@
         @endif
 
         <div class="historial-lista">
-            <h3>Historial de Cambios (Historial de Cambios)</h3>
-            @forelse($historial as $item)
-                <div class="historial-item">
-                    <div class="historial-header">
-                        <div style="font-size: 14px;">
-                            <strong style="color: #000060;">{{ $item->modificado_por }}</strong> cambió el estado de <strong>{{ $item->estado_anterior }}</strong> a <strong>{{ $item->estado_nuevo }}</strong>
-                        </div>
-                        <div style="font-size: 12px; color: #64748b;">
-                        {{ \Carbon\Carbon::parse($item->fecha_cambio ?? $item->fecha_creacion ?? now())->format('d/m/Y h:i A') }}
-                        </div>
-                    </div>
-                    <div style="font-size: 13px; color: #334155;">
-                        <span class="badge estado-{{ strtolower($item->estado_nuevo) }}">{{ $item->estado_nuevo }}</span>
-                        <span style="margin: 0 6px; color: #64748b;">(cambio)</span>
-                        <span class="badge estado-{{ strtolower($item->estado_anterior) }}">{{ $item->estado_anterior }}</span> ➔
-                    </div>
+            <h3>Historial de Cambios</h3>
+                @foreach($historial as $item)
+            <div style="border-left: 3px solid #001BA0; padding: 10px 16px; margin-bottom: 14px; background: #f8fafc; border-radius: 0 8px 8px 0;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; flex-wrap: wrap; gap: 8px;">
+                    <strong style="color: #000060; font-size: 13.5px;">
+                        🕒 {{ date('d/m/Y h:i A', strtotime($item->fecha_cambio)) }} — {{ $item->modificado_por }} {{ $item->apellido ?? '' }}
+                    </strong>
+                    <span style="background: #e0e7ff; color: #1e1b4b; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 700;">
+                        {{ strtoupper(str_replace('_', ' ', $item->estado_anterior)) }} ➔ {{ strtoupper(str_replace('_', ' ', $item->estado_nuevo)) }}
+                    </span>
                 </div>
-            @empty
-                <p style="color: #64748b; font-size: 14px; margin: 0;">No hay cambios registrados en el historial de este ticket.</p>
-            @endforelse
+                <p style="margin: 0; color: #334155; font-size: 13.5px; line-height: 1.45;">
+                    {{ $item->comentario ?? 'Cambio de estado registrado.' }}
+                </p>
+            </div>
+        @endforeach
+
     </div>
 </div>
 

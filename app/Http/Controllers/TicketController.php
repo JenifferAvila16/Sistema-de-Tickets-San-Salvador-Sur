@@ -282,18 +282,18 @@ DB::table('tickets_historial')->insert([
             abort(403, 'Acceso denegado: este ticket no está asignado a tu usuario.');
         }
 
-                        $historial = DB::table('tickets_historial')
+                                $historial = DB::table('tickets_historial')
             ->join('usuarios', 'tickets_historial.usuario_id', '=', 'usuarios.id')
             ->select(
                 'tickets_historial.*',
                 'usuarios.nombre as modificado_por',
                 'usuarios.apellido',
-                'usuarios.rol',
-                'usuarios.rol as rol_usuario'
+                'usuarios.rol'
             )
             ->where('tickets_historial.ticket_id', $id)
             ->orderBy('tickets_historial.fecha_cambio', 'asc')
             ->get();
+
         $adjuntos = DB::table('tickets_adjuntos')
             ->where('ticket_id', $id)
             ->get();

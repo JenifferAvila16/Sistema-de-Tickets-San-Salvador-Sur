@@ -133,122 +133,20 @@ DB::table('tickets_historial')->insert([
         return view('panel_tickets', compact('tickets', 'tecnicos'));
     }
 
-
-
-        public function actualizarEstado(Request $request, int $id)
+    public function listarUsuarios()
     {
         if (!session('usuario_id')) {
             return redirect('/login');
         }
 
-        $rolActual = strtolower(trim(session('usuario_rol')));
-        $usuarioId = session('usuario_id');
-
-        // 1. Validar permisos por rol
-        if (!in_array($rolActual, ['administrador', 'tecnico'])) {
-            abort(403, 'Acceso denegado: tu rol no tiene permisos para modificar tickets.');
+        if (session('usuario_rol') !== 'administrador' && session('usuario_rol') !== 'admin') {
+            return redirect('/')->with('error', ' Acceso denegado. Solo los administradores pueden gestionar cuentas.');
         }
 
-        try {
-            $ticketActual = DB::table('tickets')->where('id', $id)->first();
-            if (!$ticketActual) {
-                abort(404, 'Ticket no encontrado.');
-            }
-
-            // Si es técnico, solo puede modificar sus tickets asignados
-            if ($rolActual === 'tecnico' && (int)$ticketActual->tecnico_id !== (int)$usuarioId) {
-                abort(403, 'Acceso denegado: solo puedes actualizar los tickets asignados a tu bandeja.');
-            }
-
-            // Solo el administrador puede asignar técnicos
-            if ($rolActual !== 'administrador' && $request->filled('tecnico_id')) {
-                abort(403, 'Acceso denegado: solo el administrador puede asignar técnicos.');
-            }
-
-            $estadoNuevo = $request->estado;
-            $acciones = [];
-
-            // 2. Preparar arreglo base de actualización
-            $datosActualizar = [
-                'fecha_actualizacion' => now()
-            ];
-
-            // 3. Procesar asignación de técnico y fecha_asignacion ANTES del update
-            if ($rolActual === 'administrador' && $request->filled('tecnico_id')) {
-                $nuevoTecnicoId = (int)$request->tecnico_id;
-
-                if ($nuevoTecnicoId !== (int)$ticketActual->tecnico_id) {
-                    $datosActualizar['tecnico_id'] = $nuevoTecnicoId;
-                    $datosActualizar['fecha_asignacion'] = now();
-
-                    $tec = DB::table('usuarios')->where('id', $nuevoTecnicoId)->first();
-                    if ($tec) {
-                        $acciones[] = "Ticket asignado al técnico {$tec->nombre} {$tec->apellido}.";
-                    }
-
-                    // Si estaba abierto y no eligieron otro estado manual, pasa a asignado
-                    if ($ticketActual->estado === 'abierto' && $estadoNuevo === 'abierto') {
-                        $estadoNuevo = 'asignado';
-                    }
-                } elseif (!$ticketActual->fecha_asignacion) {
-                    $datosActualizar['fecha_asignacion'] = now();
-                }
-            }
-
-            // 4. Registrar fecha_inicio_atencion estrictamente al pasar a 'en_proceso'
-            if ($estadoNuevo === 'en_proceso' && !$ticketActual->fecha_inicio_atencion) {
-                $datosActualizar['fecha_inicio_atencion'] = now();
-            }
-
-            // 5. Registrar fecha_resolucion al pasar a 'resuelto'
-            if ($estadoNuevo === 'resuelto' && !$ticketActual->fecha_resolucion) {
-                $datosActualizar['fecha_resolucion'] = now();
-            }
-
-            $datosActualizar['estado'] = $estadoNuevo;
-
-            // 6. Ejecutar UN SOLO update() con todos los datos y fechas listos
-            DB::table('tickets')->where('id', $id)->update($datosActualizar);
-
-            // 7. Armar descripción cronológica para el historial
-            if ($estadoNuevo !== $ticketActual->estado) {
-                if ($estadoNuevo === 'en_proceso') {
-                    $acciones[] = "Técnico inició la atención (En proceso).";
-                } elseif ($estadoNuevo === 'en_espera') {
-                    $acciones[] = "Atención puesta en espera.";
-                } elseif ($estadoNuevo === 'resuelto') {
-                    $acciones[] = "Ticket marcado como resuelto.";
-                } elseif ($estadoNuevo === 'cancelado') {
-                    $acciones[] = "Solicitud cancelada.";
-                } else {
-                    $acciones[] = "Estado cambiado a " . strtoupper(str_replace('_', ' ', $estadoNuevo)) . ".";
-                }
-            }
-
-            if ($request->filled('comentario')) {
-                $acciones[] = "Comentario: \"{$request->comentario}\"";
-            }
-
-            $comentarioFinal = count($acciones) > 0
-                ? implode(' ', $acciones)
-                : 'Actualización registrada desde el Panel de Soporte Técnico.';
-
-            DB::table('tickets_historial')->insert([
-                'ticket_id' => $id,
-                'usuario_id' => $usuarioId,
-                'estado_anterior' => $ticketActual->estado,
-                'estado_nuevo' => $estadoNuevo,
-                'comentario' => $comentarioFinal,
-                'fecha_cambio' => now()
-            ]);
-
-            return redirect('/panel');
-        } catch (\Exception $e) {
-            return "Error al actualizar estado: " . $e->getMessage();
-        }
+        $usuarios = DB::table('usuarios')->orderBy('id', 'asc')->get();
+        return view('usuarios', compact('usuarios'));
     }
-
-        public function show(int $id)
+    public function show(int $id)
     {
         if (!session('usuario_id')) {
             return redirect('/login');
@@ -283,7 +181,7 @@ DB::table('tickets_historial')->insert([
             abort(403, 'Acceso denegado: este ticket no está asignado a tu usuario.');
         }
 
-                                $historial = DB::table('tickets_historial')
+        $historial = DB::table('tickets_historial')
             ->join('usuarios', 'tickets_historial.usuario_id', '=', 'usuarios.id')
             ->select(
                 'tickets_historial.*',
@@ -302,78 +200,138 @@ DB::table('tickets_historial')->insert([
         return view('detalle_ticket', compact('ticket', 'historial', 'adjuntos'));
     }
 
-    public function listarUsuarios()
+    public function actualizarEstado(Request $request, int $id)
     {
+        // 1. Autenticación
         if (!session('usuario_id')) {
             return redirect('/login');
         }
 
-        if (session('usuario_rol') !== 'administrador' && session('usuario_rol') !== 'admin') {
-            return redirect('/')->with('error', ' Acceso denegado. Solo los administradores pueden gestionar cuentas.');
-        }
-
-        $usuarios = DB::table('usuarios')->orderBy('id', 'asc')->get();
-        return view('usuarios', compact('usuarios'));
-    }
-
-    public function cambiarEstadoUsuario(int $id)
-    {
-        if (session('usuario_rol') !== 'administrador' && session('usuario_rol') !== 'admin') {
-            return redirect('/')->with('error', 'Acción no autorizada.');
-        }
-
-        // Evita que el administrador se bloquee a sí mismo por accidente
-        if ($id === session('usuario_id')) {
-            return redirect('/usuarios');
-        }
-
-        $usuario = DB::table('usuarios')->where('id', $id)->first();
-        $nuevoEstado = ($usuario->estado === 'activo') ? 'inactivo' : 'activo';
-
-        DB::table('usuarios')->where('id', $id)->update([
-            'estado' => $nuevoEstado,
-            'fecha_de_actualizacion' => now()
-        ]);
-
-        return redirect('/usuarios');
-    }
-    public function dashboard()
-    {
-        if (!session('usuario_id')) {
-            return redirect('/login');
-        }
-
+        // 2. Autorización por rol
         $rolActual = strtolower(trim(session('usuario_rol')));
-        if (!in_array($rolActual, ['administrador', 'solicitante', 'tecnico'])) {
-            return redirect('/panel')->with('error', '⛔ No tienes permisos para ver las estadísticas globales.');
+        $usuarioId = session('usuario_id');
+
+        if (!in_array($rolActual, ['administrador', 'tecnico'])) {
+            abort(403, 'Acceso denegado: tu rol no tiene permisos para modificar tickets.');
+        }
+
+        // 3. Validación de estado permitido y técnico activo
+        $estadosPermitidos = ['abierto', 'asignado', 'en_proceso', 'en_espera', 'resuelto', 'cerrado', 'cancelado'];
+        if (!in_array($request->estado, $estadosPermitidos)) {
+            return back()->withErrors(['estado' => 'El estado seleccionado no es válido.']);
+        }
+
+        if ($request->filled('tecnico_id')) {
+            if ($rolActual !== 'administrador') {
+                abort(403, 'Acceso denegado: solo el administrador puede asignar técnicos.');
+            }
+
+            $tecnicoValido = DB::table('usuarios')
+                ->where('id', (int)$request->tecnico_id)
+                ->where('rol', 'tecnico')
+                ->where('estado', 'activo')
+                ->exists();
+
+            if (!$tecnicoValido) {
+                return back()->withErrors(['tecnico_id' => 'El técnico seleccionado no existe o está inactivo.']);
+            }
+        }
+
+        // 4. Buscar ticket y verificar propiedad del técnico ANTES del try
+        $ticketActual = DB::table('tickets')->where('id', $id)->first();
+        if (!$ticketActual) {
+            abort(404, 'Ticket no encontrado.');
+        }
+
+        if ($rolActual === 'tecnico' && (int)$ticketActual->tecnico_id !== (int)$usuarioId) {
+            abort(403, 'Acceso denegado: solo puedes actualizar los tickets asignados a tu bandeja.');
         }
 
         try {
-            $totalTickets = DB::table('tickets')->count();
-            $abiertos = DB::table('tickets')->where('estado', 'abierto')->count();
-            $pendientes = DB::table('tickets')->whereIn('estado', ['pendiente', 'asignado'])->count();
-            $resueltos = DB::table('tickets')->whereIn('estado', ['resuelto', 'cerrado'])->count();
+            $estadoNuevo = $request->estado;
+            $acciones = [];
 
-            $porDistrito = DB::table('tickets')
-                ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
-                ->select('usuarios.distrito', DB::raw('count(tickets.id) as total'))
-                ->groupBy('usuarios.distrito')
-                ->orderBy('total', 'desc')
-                ->get();
+            // 5. Preparar actualización y fechas de trazabilidad
+            $datosActualizar = [
+                'fecha_actualizacion' => now()
+            ];
 
-            $porCategoria = DB::table('tickets')
-                ->select('categoria', DB::raw('count(id) as total'))
-                ->groupBy('categoria')
-                ->get();
+            // Asignación de técnico y fecha_asignacion
+            if ($rolActual === 'administrador' && $request->filled('tecnico_id')) {
+                $nuevoTecnicoId = (int)$request->tecnico_id;
 
-            return view('dashboard', compact(
-                'totalTickets', 'abiertos', 'pendientes', 'resueltos', 'porDistrito', 'porCategoria'
-            ));
+                if ($nuevoTecnicoId !== (int)$ticketActual->tecnico_id) {
+                    $datosActualizar['tecnico_id'] = $nuevoTecnicoId;
+                    $datosActualizar['fecha_asignacion'] = now();
+
+                    $tec = DB::table('usuarios')->where('id', $nuevoTecnicoId)->first();
+                    if ($tec) {
+                        $acciones[] = "Ticket asignado al técnico {$tec->nombre} {$tec->apellido}.";
+                    }
+
+                    if ($ticketActual->estado === 'abierto' && $estadoNuevo === 'abierto') {
+                        $estadoNuevo = 'asignado';
+                    }
+                } elseif (!$ticketActual->fecha_asignacion) {
+                    $datosActualizar['fecha_asignacion'] = now();
+                }
+            }
+
+            // Fecha de inicio de atención al pasar a 'en_proceso'
+            if ($estadoNuevo === 'en_proceso' && !$ticketActual->fecha_inicio_atencion) {
+                $datosActualizar['fecha_inicio_atencion'] = now();
+            }
+
+            // Fecha de resolución al pasar a 'resuelto'
+            if ($estadoNuevo === 'resuelto' && !$ticketActual->fecha_resolucion) {
+                $datosActualizar['fecha_resolucion'] = now();
+            }
+
+            $datosActualizar['estado'] = $estadoNuevo;
+
+            // 6. Guardar actualización del ticket
+            DB::table('tickets')->where('id', $id)->update($datosActualizar);
+
+            // 7. Construir comentario cronológico detallado
+            if ($estadoNuevo !== $ticketActual->estado) {
+                if ($estadoNuevo === 'en_proceso') {
+                    $acciones[] = "Técnico inició la atención (En proceso).";
+                } elseif ($estadoNuevo === 'en_espera') {
+                    $acciones[] = "Atención puesta en espera.";
+                } elseif ($estadoNuevo === 'resuelto') {
+                    $acciones[] = "Ticket marcado como resuelto.";
+                } elseif ($estadoNuevo === 'cancelado') {
+                    $acciones[] = "Solicitud cancelada.";
+                } else {
+                    $acciones[] = "Estado cambiado a " . strtoupper(str_replace('_', ' ', $estadoNuevo)) . ".";
+                }
+            }
+
+            if ($request->filled('comentario')) {
+                $acciones[] = "Comentario: \"{$request->comentario}\"";
+            }
+
+            $comentarioFinal = count($acciones) > 0
+                ? implode(' ', $acciones)
+                : 'Actualización registrada desde el Panel de Soporte Técnico.';
+
+            // 8. Registrar en historial cronológico
+            DB::table('tickets_historial')->insert([
+                'ticket_id' => $id,
+                'usuario_id' => $usuarioId,
+                'estado_anterior' => $ticketActual->estado,
+                'estado_nuevo' => $estadoNuevo,
+                'comentario' => $comentarioFinal,
+                'fecha_cambio' => now()
+            ]);
+
+            return redirect('/panel')->with('exito', 'Ticket actualizado correctamente.');
         } catch (\Exception $e) {
-            return "Error al cargar estadísticas: " . $e->getMessage();
+            return "Error al actualizar estado: " . $e->getMessage();
         }
     }
-        public function exportarExcel(Request $request)
+
+    public function exportarExcel(Request $request)
     {
         if (!session('usuario_id')) {
             return redirect('/login');

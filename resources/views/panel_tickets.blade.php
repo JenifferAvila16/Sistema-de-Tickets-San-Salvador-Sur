@@ -238,20 +238,22 @@
             <input type="date" name="fecha" value="{{ request('fecha') }}" title="Filtrar por fecha de creación">
 
                         @if(in_array(strtolower(trim(session('usuario_rol'))), ['administrador', 'tecnico']))
-                <a href="{{ route('tickets.exportar', request()->query()) }}" style="background-color: #16a34a; color: white; text-decoration: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 6px;">
+                <a href="{{ url('/tickets/exportar') }}?{{ http_build_query(request()->query()) }}" style="background-color: #16a34a; color: white; text-decoration: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 6px;">
                     📥 Exportar Excel
                 </a>
             @endif
 
-
             <select name="estado">
                 <option value="">Todos los estados</option>
                 <option value="abierto" {{ request('estado') == 'abierto' ? 'selected' : '' }}>Abierto</option>
-                <option value="pendiente" {{ request('estado') == 'pendiente' ? 'selected' : '' }}>Pendiente</option>
                 <option value="asignado" {{ request('estado') == 'asignado' ? 'selected' : '' }}>Asignado</option>
+                <option value="en_proceso" {{ request('estado') == 'en_proceso' ? 'selected' : '' }}>En proceso</option>
+                <option value="en_espera" {{ request('estado') == 'en_espera' ? 'selected' : '' }}>En espera</option>
                 <option value="resuelto" {{ request('estado') == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
                 <option value="cerrado" {{ request('estado') == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
+                <option value="cancelado" {{ request('estado') == 'cancelado' ? 'selected' : '' }}>Cancelado</option>
             </select>
+
                         <select name="prioridad">
                 <option value="">Todas las prioridades</option>
                 <option value="alta" {{ request('prioridad') == 'alta' ? 'selected' : '' }}>Alta</option>
@@ -326,16 +328,17 @@
                             <form action="{{ route('tickets.estado', $ticket->id) }}" method="POST" style="display: flex; flex-direction: column; gap: 6px;">
                                 @csrf
                                 <div style="display: flex; gap: 5px;">
-                                    <select name="estado">
-                                    <option value="">Todos los estados</option>
-                                    <option value="abierto" {{ request('estado') == 'abierto' ? 'selected' : '' }}>Abierto</option>
-                                    <option value="asignado" {{ request('estado') == 'asignado' ? 'selected' : '' }}>Asignado</option>
-                                    <option value="en_proceso" {{ request('estado') == 'en_proceso' ? 'selected' : '' }}>En proceso</option>
-                                    <option value="en_espera" {{ request('estado') == 'en_espera' ? 'selected' : '' }}>En espera</option>
-                                    <option value="resuelto" {{ request('estado') == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
-                                    <option value="cerrado" {{ request('estado') == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
-                                    <option value="cancelado" {{ request('estado') == 'cancelado' ? 'selected' : '' }}>Cancelado</option>
+                                    <select name="estado" required style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px; flex: 1;">
+                                    <option value="abierto" {{ $ticket->estado == 'abierto' ? 'selected' : '' }}>Abierto</option>
+                                    <option value="asignado" {{ $ticket->estado == 'asignado' ? 'selected' : '' }}>Asignado</option>
+                                    <option value="en_proceso" {{ $ticket->estado == 'en_proceso' ? 'selected' : '' }}>En proceso</option>
+                                    <option value="en_espera" {{ $ticket->estado == 'en_espera' ? 'selected' : '' }}>En espera</option>
+                                    <option value="resuelto" {{ $ticket->estado == 'resuelto' ? 'selected' : '' }}>Resuelto</option>
+                                    <option value="cerrado" {{ $ticket->estado == 'cerrado' ? 'selected' : '' }}>Cerrado</option>
+                                    <option value="cancelado" {{ $ticket->estado == 'cancelado' ? 'selected' : '' }}>Cancelado</option>
                                     </select>
+
+
                                     <button type="submit" style="background: #000060; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 13px;">Guardar</button>
                                 </div>
                                 @if(strtolower(trim(session('usuario_rol'))) === 'administrador')

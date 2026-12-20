@@ -177,10 +177,7 @@ class AuthController extends Controller
     // Listado de  usuarios para el Administrador
     public function listarUsuarios(Request $request)
     {
-        $rolActual = strtolower(trim(session('usuario_rol')));
-        if (!in_array($rolActual, ['administrador', 'admin'])) {
-            return redirect('/panel');
-    }
+        $this->verificarAdmin();
         $query = DB::table('usuarios');
 
         if ($request->filled('buscar')) {
@@ -295,6 +292,7 @@ HTML;
     // Crear usuario directamente desde el panel de Administrador
     public function crearUsuarioAdmin(Request $request)
     {
+        $this->verificarAdmin();
         $request->validate([
             'nombre' => 'required',
             'apellido' => 'required',
@@ -329,6 +327,7 @@ HTML;
         // Editar usuario desde el panel de Administrador
     public function editarUsuarioAdmin(Request $request, int $id)
     {
+        $this->verificarAdmin();
         $datos = [
             'nombre' => $request->nombre,
             'apellido' => $request->apellido,
@@ -359,7 +358,7 @@ HTML;
         return back()->with('exito', '✅ Datos del usuario actualizados correctamente.');
     }
     // Mostrar formulario de Mi Perfil
-    public function showPerfil()
+        public function showPerfil()
     {
         if (!session('usuario_id')) {
             return redirect('/login');
@@ -368,14 +367,12 @@ HTML;
         $usuario = DB::table('usuarios')->where('id', session('usuario_id'))->first();
         return view('mi_perfil', compact('usuario'));
     }
-
     // Actualizar datos personales y contraseña propia
     public function updatePerfil(Request $request)
-    {
-        if (!session('usuario_id')) {
-            return redirect('/login');
-        }
-
+{
+    if (!session('usuario_id')) {
+        return redirect('/login');
+    }
         $request->validate([
             'nombre' => 'required',
             'apellido' => 'required',
@@ -405,6 +402,38 @@ HTML;
         session(['usuario_nombre' => $request->nombre . ' ' . $request->apellido]);
 
         return back()->with('exito', '✅ Tu perfil ha sido actualizado correctamente.');
+    }
+        private function verificarAdmin()
+    {
+        if (!session('usuario_id')) {
+            abort(403, 'Debes iniciar sesión.');
+        }
+
+        if (strtolower(trim(session('usuario_rol'))) !== 'administrador') {
+            abort(403, 'Acceso denegado: esta acción requiere privilegios de Administrador.');
+        }
+    }
+        public function cambiarEstadoUsuario(int $id)
+    {
+        $this->verificarAdmin();
+
+        $usuario = DB::table('usuarios')->where('id', $id)->first();
+        if (!$usuario) {
+            return back()->with('error', 'Usuario no encontrado.');
+        }
+
+        // Evitar que el administrador se desactive a sí mismo por accidente
+        if ((int)$id === (int)session('usuario_id')) {
+            return back()->with('error', 'No puedes desactivar tu propia cuenta de administrador.');
+        }
+
+        $nuevoEstado = ($usuario->estado === 'activo') ? 'inactivo' : 'activo';
+
+        DB::table('usuarios')->where('id', $id)->update([
+            'estado' => $nuevoEstado,
+            'fecha_de_actualizacion' => now()
+        ]);
+        return back()->with('exito', 'Estado del usuario actualizado a ' . strtoupper($nuevoEstado) . '.');
     }
 }
 

@@ -204,7 +204,7 @@
             <div class="grid-2">
                 <div class="form-group">
                     <label>Categoría:</label>
-                    <select name="categoria">
+                    <select name="categoria" required>
                         <option value="Hardware">Hardware (Equipos, Impresoras, Redes)</option>
                         <option value="Software">Software (Sistemas, Correos, Portal)</option>
                     </select>

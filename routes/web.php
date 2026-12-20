@@ -9,31 +9,21 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/registro', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/registro', [AuthController::class, 'register'])->name('register.post');
-Route::get('/usuarios', [AuthController::class, 'listarUsuarios'])->name('usuarios.index');
 Route::post('/usuarios/{id}/estado', [AuthController::class, 'cambiarEstadoUsuario'])->name('usuarios.estado');
 // Rutas de Mi Perfil
 Route::get('/mi-perfil', [AuthController::class, 'showPerfil'])->name('perfil.show');
 Route::put('/mi-perfil', [AuthController::class, 'updatePerfil'])->name('perfil.update');
 
-
-// Rutas exclusivas para Administrador (Gestión de Usuarios)
-Route::prefix('usuarios')->group(function () {
-    Route::get('/', [AuthController::class, 'indexUsuarios'])->name('usuarios.index');
-    Route::post('/', [AuthController::class, 'storeUsuario'])->name('usuarios.store');
-    Route::put('/{id}', [AuthController::class, 'updateUsuario'])->name('usuarios.update');
-    Route::post('/{id}/estado', [AuthController::class, 'toggleEstadoUsuario'])->name('usuarios.estado');
-});
-
-
-
+// Rutas de Administración de Usuarios (Protegidas por verificarAdmin en AuthController)
+Route::get('/usuarios', [AuthController::class, 'listarUsuarios'])->name('usuarios.index');
+Route::post('/usuarios', [AuthController::class, 'crearUsuarioAdmin'])->name('usuarios.store');
+Route::put('/usuarios/{id}', [AuthController::class, 'editarUsuarioAdmin'])->name('usuarios.update');
 
 // recuperación de contraseña
 Route::get('/olvide-password', [AuthController::class, 'showOlvidePassword'])->name('password.request');
 Route::post('/olvide-password', [AuthController::class, 'enviarEnlacePassword'])->name('password.email');
 Route::get('/restablecer-password/{token}', [AuthController::class, 'showRestablecerPassword'])->name('password.reset');
 Route::post('/restablecer-password', [AuthController::class, 'actualizarPassword'])->name('password.update');
-
-
 
 Route::get('/', function () {
     if (!session('usuario_id')) {

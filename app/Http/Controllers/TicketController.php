@@ -65,12 +65,13 @@ DB::table('tickets_historial')->insert([
                 $rutaGuardada = $archivo->store('adjuntos_tickets', 'public');
 
                 DB::table('tickets_adjuntos')->insert([
-                    'ticket_id' => $ticketId,
-                    'nombre_archivo' => $archivo->getClientOriginalName(),
-                    'ruta_almacenamiento' => $rutaGuardada,
-                    'tipo_mime' => $archivo->getClientMimeType(),
-                    'tamano_bytes' => $archivo->getSize(),
-                ]);
+    'ticket_id' => $ticketId,
+    'nombre_archivo' => $archivo->getClientOriginalName(),
+    'ruta_almacenamiento' => $rutaGuardada,
+    'tipo_mime' => $archivo->getClientMimeType(),
+    'tamano_bytes' => $archivo->getSize(),
+    'fecha_subida' => now()
+]);
             }
 
             return redirect('/')->with('exito', '¡Ticket creado exitosamente!');
@@ -134,7 +135,7 @@ DB::table('tickets_historial')->insert([
 
 
 
-           public function actualizarEstado(Request $request, int $id)
+        public function actualizarEstado(Request $request, int $id)
     {
         if (!session('usuario_id')) {
             return redirect('/login');

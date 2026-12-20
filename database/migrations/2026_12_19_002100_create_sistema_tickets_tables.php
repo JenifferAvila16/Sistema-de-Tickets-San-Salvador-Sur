@@ -57,7 +57,8 @@ return new class extends Migration
                 $table->timestamp('fecha_actualizacion')->useCurrent();
             });
 
-            DB::statement("ALTER TABLE tickets ADD CONSTRAINT tickets_estado_check CHECK (estado IN ('abierto', 'asignado', 'en_proceso', 'en_espera', 'pendiente', 'resuelto', 'cerrado', 'cancelado'))");
+            DB::statement("ALTER TABLE tickets DROP CONSTRAINT IF EXISTS generacion_tickets_estado_check");
+            DB::statement("ALTER TABLE tickets ADD CONSTRAINT tickets_estado_check CHECK    (estado IN ('abierto', 'asignado', 'en_proceso', 'en_espera', 'pendiente', 'resuelto', 'cerrado', 'cancelado'))");
         }
 
         // 3. Tabla de Historial Cronológico
@@ -73,13 +74,15 @@ return new class extends Migration
             });
         }
 
-        // 4. Tabla de Archivos Adjuntos
+                // 4. Tabla de Archivos Adjuntos
         if (!Schema::hasTable('tickets_adjuntos')) {
             Schema::create('tickets_adjuntos', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('ticket_id')->constrained('tickets')->onDelete('cascade');
                 $table->string('nombre_archivo', 255);
-                $table->string('ruta_archivo', 500);
+                $table->string('ruta_almacenamiento', 500);
+                $table->string('tipo_mime', 100)->nullable();
+                $table->bigInteger('tamano_bytes')->nullable();
                 $table->timestamp('fecha_subida')->useCurrent();
             });
         }

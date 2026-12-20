@@ -16,11 +16,14 @@ Route::get('/mi-perfil', [AuthController::class, 'showPerfil'])->name('perfil.sh
 Route::put('/mi-perfil', [AuthController::class, 'updatePerfil'])->name('perfil.update');
 
 
-// Rutas completas Administrador
-Route::get('/usuarios', [AuthController::class, 'listarUsuarios'])->name('usuarios.index');
-Route::post('/usuarios/crear', [AuthController::class, 'crearUsuarioAdmin'])->name('usuarios.store');
-Route::match(['post', 'put'], '/usuarios/{id}/editar', [AuthController::class, 'editarUsuarioAdmin'])->name('usuarios.update');
-Route::get('/panel/exportar', [TicketController::class, 'exportarExcel'])->name('tickets.exportar');
+// Rutas exclusivas para Administrador (Gestión de Usuarios)
+Route::prefix('usuarios')->group(function () {
+    Route::get('/', [AuthController::class, 'indexUsuarios'])->name('usuarios.index');
+    Route::post('/', [AuthController::class, 'storeUsuario'])->name('usuarios.store');
+    Route::put('/{id}', [AuthController::class, 'updateUsuario'])->name('usuarios.update');
+    Route::post('/{id}/estado', [AuthController::class, 'toggleEstadoUsuario'])->name('usuarios.estado');
+});
+
 
 
 

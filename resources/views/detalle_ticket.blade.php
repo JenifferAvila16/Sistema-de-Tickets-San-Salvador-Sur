@@ -244,7 +244,22 @@
     <strong>Fecha de Resolución:</strong>
     {{ $ticket->fecha_resolucion ? date('d/m/Y h:i A', strtotime($ticket->fecha_resolucion)) : 'En curso' }}
 </div>
-
+<div class="ficha-item">
+    <strong>Tiempo de Respuesta (Asignación):</strong>
+    @if($ticket->fecha_creacion && $ticket->fecha_asignacion)
+        {{ \Carbon\Carbon::parse($ticket->fecha_creacion)->diffForHumans(\Carbon\Carbon::parse($ticket->fecha_asignacion), true) }}
+    @else
+        Pendiente de asignación
+    @endif
+</div>
+<div class="ficha-item">
+    <strong>Tiempo Total de Resolución:</strong>
+    @if($ticket->fecha_creacion && $ticket->fecha_resolucion)
+        {{ \Carbon\Carbon::parse($ticket->fecha_creacion)->diffForHumans(\Carbon\Carbon::parse($ticket->fecha_resolucion), true) }}
+    @else
+        En curso
+    @endif
+</div>
             <div class="ficha-item" style="grid-column: span 2;">
             <strong>Ubicación Específica:</strong> {{ $ticket->ubicacion }}
             </div>

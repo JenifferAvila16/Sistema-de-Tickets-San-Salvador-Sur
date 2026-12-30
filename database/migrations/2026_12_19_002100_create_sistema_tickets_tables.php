@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // 1. Tabla de Usuarios (14 campos institucionales)
+        // 1. Tabla de Usuarios
         if (!Schema::hasTable('usuarios')) {
             Schema::create('usuarios', function (Blueprint $table) {
                 $table->id();
@@ -28,10 +28,12 @@ return new class extends Migration
                 $table->timestamp('fecha_de_actualizacion')->useCurrent();
             });
 
-            DB::statement("ALTER TABLE usuarios ADD CONSTRAINT usuarios_rol_check CHECK (rol IN ('administrador', 'tecnico', 'solicitante'))");
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("ALTER TABLE usuarios ADD CONSTRAINT usuarios_rol_check CHECK (rol IN ('administrador', 'tecnico', 'solicitante'))");
+            }
         }
 
-        // 2. Tabla de Tickets (con los 13 datos técnicos, asignación y trazabilidad de fechas)
+        // 2. Tabla de Tickets
         if (!Schema::hasTable('tickets')) {
             Schema::create('tickets', function (Blueprint $table) {
                 $table->id();
@@ -57,8 +59,9 @@ return new class extends Migration
                 $table->timestamp('fecha_actualizacion')->useCurrent();
             });
 
-            DB::statement("ALTER TABLE tickets DROP CONSTRAINT IF EXISTS generacion_tickets_estado_check");
-            DB::statement("ALTER TABLE tickets ADD CONSTRAINT tickets_estado_check CHECK    (estado IN ('abierto', 'asignado', 'en_proceso', 'en_espera', 'pendiente', 'resuelto', 'cerrado', 'cancelado'))");
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("ALTER TABLE tickets ADD CONSTRAINT tickets_estado_check CHECK (estado IN ('abierto', 'asignado', 'en_proceso', 'en_espera', 'pendiente', 'resuelto', 'cerrado', 'cancelado'))");
+            }
         }
 
         // 3. Tabla de Historial Cronológico
@@ -74,7 +77,7 @@ return new class extends Migration
             });
         }
 
-                // 4. Tabla de Archivos Adjuntos
+        // 4. Tabla de Archivos Adjuntos
         if (!Schema::hasTable('tickets_adjuntos')) {
             Schema::create('tickets_adjuntos', function (Blueprint $table) {
                 $table->id();
@@ -96,4 +99,5 @@ return new class extends Migration
         Schema::dropIfExists('usuarios');
     }
 };
+
 

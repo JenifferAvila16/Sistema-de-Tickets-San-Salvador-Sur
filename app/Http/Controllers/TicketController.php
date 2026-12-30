@@ -6,32 +6,35 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class TicketController extends Controller
 {
- public function store(Request $request)
+    public function store(Request $request)
     {
+        if (!session('usuario_id')) {
+            return redirect('/login');
+        }
+
         $request->validate([
-            'asunto' => 'required|max:255',
-            'categoria' => 'required',
-            'prioridad' => 'required',
-            'descripcion' => 'required',
-            'archivo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'categoria' => 'required|string|max:100',
+            'subcategoria' => 'nullable|string|max:100',
+            'prioridad' => 'required|in:baja,media,alta,urgente',
+            'asunto' => 'required|string|max:200',
+            'descripcion' => 'required|string',
+            'distrito' => 'required|string|max:100',
+            'edificio' => 'nullable|string|max:120',
+            'departamento_unidad' => 'nullable|string|max:120',
+            'equipo_afectado' => 'nullable|string|max:120',
+            'tipo_equipo' => 'nullable|string|max:100',
+            'numero_inventario' => 'nullable|string|max:80',
+            'telefono_contacto' => 'nullable|string|max:30',
+            'ubicacion_exacta' => 'required|string|max:150',
+            'adjuntos.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:5120',
         ]);
 
         try {
-                        if (!session('usuario_id')) {
-                return redirect('/login')->with('error', 'Tu sesión expiró. Inicia sesión de nuevo.');
-            }
-
-            $ubicacionCompleta = "Distrito: {$request->distrito} | Área: {$request->area} | Lugar: {$request->ubicacion_exacta}";
-
-            $usuarioActual = DB::table('usuarios')->where('id', session('usuario_id'))->first();
-            $nombreCompleto = $usuarioActual ? ($usuarioActual->nombre . ' ' . $usuarioActual->apellido) : 'Usuario';
-
             $ticketId = DB::table('tickets')->insertGetId([
                 'usuario_id' => session('usuario_id'),
-                'distrito' => $request->distrito,
                 'categoria' => $request->categoria,
                 'subcategoria' => $request->subcategoria,
-                'prioridad' => $request->prioridad,
+                'prioridad' => strtolower(trim($request->prioridad)),
                 'asunto' => $request->asunto,
                 'descripcion_detallada' => $request->descripcion,
                 'ubicacion' => "Distrito: {$request->distrito} | Edificio: {$request->edificio} | Unidad: {$request->departamento_unidad} | Lugar: {$request->ubicacion_exacta}",
@@ -41,44 +44,45 @@ class TicketController extends Controller
                 'tipo_equipo' => $request->tipo_equipo,
                 'numero_inventario' => $request->numero_inventario,
                 'telefono_contacto' => $request->telefono_contacto,
-                'estado'       => 'abierto',
-    'fecha_creacion' => now(),
-    'fecha_actualizacion' => now(),
-]);
+                'estado' => 'abierto',
+                'fecha_creacion' => now(),
+                'fecha_actualizacion' => now(),
+            ]);
 
-// Ahora sí, registra el historial cronológico debajo:
-$usuarioActual = DB::table('usuarios')->where('id', session('usuario_id'))->first();
-$nombreCompleto = $usuarioActual ? ($usuarioActual->nombre . ' ' . $usuarioActual->apellido) : 'Usuario';
+            $usuarioActual = DB::table('usuarios')->where('id', session('usuario_id'))->first();
+            $nombreCompleto = $usuarioActual ? ($usuarioActual->nombre . ' ' . $usuarioActual->apellido) : 'Usuario';
 
-DB::table('tickets_historial')->insert([
-    'ticket_id' => $ticketId,
-    'usuario_id' => session('usuario_id'),
-    'estado_anterior' => 'nuevo',
-    'estado_nuevo' => 'abierto',
-    'comentario' => "Ticket creado por {$nombreCompleto}. Distrito de {$request->distrito}.",
-    'fecha_cambio' => now()
-]);
-;
+            DB::table('tickets_historial')->insert([
+                'ticket_id' => $ticketId,
+                'usuario_id' => session('usuario_id'),
+                'estado_anterior' => 'nuevo',
+                'estado_nuevo' => 'abierto',
+                'comentario' => "Ticket creado por {$nombreCompleto}. Distrito de {$request->distrito}.",
+                'fecha_cambio' => now()
+            ]);
 
-            if ($request->hasFile('archivo')) {
-                $archivo = $request->file('archivo');
-                $rutaGuardada = $archivo->store('adjuntos_tickets', 'public');
-
-                DB::table('tickets_adjuntos')->insert([
-    'ticket_id' => $ticketId,
-    'nombre_archivo' => $archivo->getClientOriginalName(),
-    'ruta_almacenamiento' => $rutaGuardada,
-    'tipo_mime' => $archivo->getClientMimeType(),
-    'tamano_bytes' => $archivo->getSize(),
-    'fecha_subida' => now()
-]);
+            if ($request->hasFile('adjuntos')) {
+                foreach ($request->file('adjuntos') as $archivo) {
+                    if ($archivo->isValid()) {
+                        $ruta = $archivo->store('adjuntos_tickets', 'public');
+                        DB::table('tickets_adjuntos')->insert([
+                            'ticket_id' => $ticketId,
+                            'nombre_archivo' => $archivo->getClientOriginalName(),
+                            'ruta_almacenamiento' => $ruta,
+                            'tipo_mime' => $archivo->getClientMimeType(),
+                            'tamano_bytes' => $archivo->getSize(),
+                            'fecha_subida' => now()
+                        ]);
+                    }
+                }
             }
 
-            return redirect('/')->with('exito', '¡Ticket creado exitosamente!');
+            return redirect('/')->with('exito', 'Ticket creado correctamente con código TK-' . str_pad($ticketId, 5, '0', STR_PAD_LEFT));
         } catch (\Exception $e) {
-            return redirect('/')->with('error', '❌ Error: ' . $e->getMessage());
+            return back()->withInput()->withErrors(['error' => 'Error al guardar el ticket: ' . $e->getMessage()]);
         }
     }
+
 
         public function index(Request $request)
     {
@@ -121,6 +125,18 @@ DB::table('tickets_historial')->insert([
         if ($request->filled('fecha')) {
             $query->whereDate('tickets.fecha_creacion', $request->fecha);
         }
+                if ($request->filled('distrito')) {
+            $distritoFiltro = $request->distrito;
+            $query->where(function ($q) use ($distritoFiltro) {
+                $q->where('tickets.ubicacion', 'ILIKE', '%' . $distritoFiltro . '%')
+                ->orWhere('solicitante.distrito', $distritoFiltro);
+            });
+        }
+
+        if ($request->filled('prioridad')) {
+            $query->whereRaw('LOWER(TRIM(tickets.prioridad)) = ?', [strtolower(trim($request->prioridad))]);
+        }
+
 
 
         $tickets = $query->orderBy('tickets.id', 'desc')->get();
@@ -133,19 +149,41 @@ DB::table('tickets_historial')->insert([
         return view('panel_tickets', compact('tickets', 'tecnicos'));
     }
 
-    public function listarUsuarios()
+    public function listarUsuarios(Request $request)
     {
         if (!session('usuario_id')) {
             return redirect('/login');
         }
 
-        if (session('usuario_rol') !== 'administrador' && session('usuario_rol') !== 'admin') {
-            return redirect('/')->with('error', ' Acceso denegado. Solo los administradores pueden gestionar cuentas.');
+        if (strtolower(trim(session('usuario_rol'))) !== 'administrador') {
+            abort(403, 'Acceso denegado: solo el administrador puede listar usuarios.');
         }
 
-        $usuarios = DB::table('usuarios')->orderBy('id', 'asc')->get();
+        $query = DB::table('usuarios');
+
+        if ($request->filled('buscar')) {
+            $termino = '%' . trim($request->buscar) . '%';
+            $query->where(function ($q) use ($termino) {
+                $q->where('nombre', 'ILIKE', $termino)
+            ->orWhere('apellido', 'ILIKE', $termino)
+            ->orWhere('correo_institucional', 'ILIKE', $termino)
+            ->orWhere('nombre_solicitante', 'ILIKE', $termino);
+            });
+        }
+
+        if ($request->filled('rol')) {
+            $query->whereRaw('LOWER(TRIM(rol)) = ?', [strtolower(trim($request->rol))]);
+        }
+
+        if ($request->filled('distrito')) {
+            $query->where('distrito', $request->distrito);
+        }
+
+        $usuarios = $query->orderBy('id', 'asc')->get();
+
         return view('usuarios', compact('usuarios'));
     }
+
     public function show(int $id)
     {
         if (!session('usuario_id')) {
@@ -353,6 +391,7 @@ DB::table('tickets_historial')->insert([
                 'tickets.estado',
                 'tickets.ubicacion',
                 'tickets.fecha_creacion',
+                'tickets.fecha_resolucion',
                 'solicitante.nombre as sol_nombre',
                 'solicitante.apellido as sol_apellido',
                 'solicitante.distrito',
@@ -370,7 +409,17 @@ DB::table('tickets_historial')->insert([
             $query->where('tickets.estado', $request->estado);
         }
         if ($request->filled('distrito')) {
-            $query->where('solicitante.distrito', $request->distrito);
+            $distritoFiltro = $request->distrito;
+            $query->where(function ($q) use ($distritoFiltro) {
+                $q->where('tickets.ubicacion', 'ILIKE', '%' . $distritoFiltro . '%')
+                  ->orWhere('solicitante.distrito', $distritoFiltro);
+            });
+        }
+        if ($request->filled('prioridad')) {
+            $query->whereRaw('LOWER(TRIM(tickets.prioridad)) = ?', [strtolower(trim($request->prioridad))]);
+        }
+        if ($request->filled('fecha')) {
+            $query->whereDate('tickets.fecha_creacion', $request->fecha);
         }
 
         $tickets = $query->orderBy('tickets.id', 'desc')->get();
@@ -394,15 +443,15 @@ DB::table('tickets_historial')->insert([
         <body>
             <table>
                 <tr>
-                    <td colspan="10" class="titulo">ALCALDÍA MUNICIPAL DE SAN SALVADOR SUR</td>
+                    <td colspan="11" class="titulo">ALCALDÍA MUNICIPAL DE SAN SALVADOR SUR</td>
                 </tr>
                 <tr>
-                    <td colspan="10" class="subtitulo">REPORTE DE SOPORTE TÉCNICO (TI) — Generado el: ' . $fechaGeneracion . '</td>
+                    <td colspan="11" class="subtitulo">REPORTE DE SOPORTE TÉCNICO (TI) — Generado el: ' . $fechaGeneracion . '</td>
                 </tr>
-                <tr><td colspan="10"></td></tr>
+                <tr><td colspan="11"></td></tr>
                 <thead>
                     <tr>
-                        <th width="80">ID Ticket</th>
+                        <th width="90">ID Ticket</th>
                         <th width="250">Asunto del Reporte</th>
                         <th width="130">Categoría</th>
                         <th width="110">Prioridad</th>
@@ -412,6 +461,7 @@ DB::table('tickets_historial')->insert([
                         <th width="320">Ubicación Específica</th>
                         <th width="180">Técnico Asignado</th>
                         <th width="170">Fecha de Creación</th>
+                        <th width="170">Tiempo de Resolución</th>
                     </tr>
                 </thead>
                 <tbody>';
@@ -419,19 +469,23 @@ DB::table('tickets_historial')->insert([
         foreach ($tickets as $t) {
             $tecnico = $t->tec_nombre ? ($t->tec_nombre . ' ' . $t->tec_apellido) : 'Sin asignar';
             $fechaFormateada = $t->fecha_creacion ? date('d/m/Y h:i A', strtotime($t->fecha_creacion)) : '';
+            $tiempoResolucion = ($t->fecha_creacion && $t->fecha_resolucion)
+                ? \Carbon\Carbon::parse($t->fecha_creacion)->diffForHumans(\Carbon\Carbon::parse($t->fecha_resolucion), true)
+                : 'En curso';
 
             $html .= '
                     <tr>
-                        <td class="centro">#' . $t->id . '</td>
+                        <td class="centro">TK-' . str_pad($t->id, 5, '0', STR_PAD_LEFT) . '</td>
                         <td>' . htmlspecialchars($t->asunto) . '</td>
                         <td class="centro">' . htmlspecialchars($t->categoria) . '</td>
                         <td class="centro">' . strtoupper($t->prioridad) . '</td>
-                        <td class="centro">' . strtoupper($t->estado) . '</td>
+                        <td class="centro">' . strtoupper(str_replace('_', ' ', $t->estado)) . '</td>
                         <td>' . htmlspecialchars($t->sol_nombre . ' ' . $t->sol_apellido) . '</td>
                         <td>' . htmlspecialchars($t->distrito) . '</td>
                         <td>' . htmlspecialchars($t->ubicacion) . '</td>
                         <td>' . htmlspecialchars($tecnico) . '</td>
                         <td class="texto-plano">' . $fechaFormateada . '</td>
+                        <td class="centro">' . htmlspecialchars($tiempoResolucion) . '</td>
                     </tr>';
         }
 
@@ -446,7 +500,45 @@ DB::table('tickets_historial')->insert([
             'Content-Disposition' => "attachment; filename=\"$nombreArchivo\"",
         ]);
     }
+    public function dashboard()
+    {
+        if (!session('usuario_id')) {
+            return redirect('/login');
+        }
 
+        $rolActual = strtolower(trim(session('usuario_rol')));
+        if (!in_array($rolActual, ['administrador', 'tecnico'])) {
+            return redirect('/panel');
+        }
 
+                $totalTickets = DB::table('tickets')->count();
+        $abiertos = DB::table('tickets')->whereIn('estado', ['abierto', 'asignado'])->count();
+        $pendientes = DB::table('tickets')->whereIn('estado', ['en_proceso', 'en_espera', 'pendiente'])->count();
+        $enProceso = $pendientes;
+        $resueltos = DB::table('tickets')->whereIn('estado', ['resuelto', 'cerrado'])->count();
+
+        $porDistrito = DB::table('tickets')
+            ->join('usuarios', 'tickets.usuario_id', '=', 'usuarios.id')
+            ->select('usuarios.distrito', DB::raw('count(*) as total'))
+            ->groupBy('usuarios.distrito')
+            ->orderByDesc('total')
+            ->get();
+
+        $porCategoria = DB::table('tickets')
+            ->select('categoria', DB::raw('count(*) as total'))
+            ->groupBy('categoria')
+            ->orderByDesc('total')
+            ->get();
+
+        return view('dashboard', compact(
+            'totalTickets',
+            'abiertos',
+            'pendientes',
+            'enProceso',
+            'resueltos',
+            'porDistrito',
+            'porCategoria'
+        ));
+    }
 }
 
